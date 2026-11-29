@@ -11,16 +11,17 @@ description: Authors a complete story file for one epic story (Behavior Contract
 
 ### Step 1 — Identify target story
 - If user specified epic/story (e.g., "1-2"), use it.
-- Otherwise read `docs/epics.md`, find first story with no file in `docs/epics/`. Scan only epics with live `### Story` bodies — a collapsed epic (summary table) is closed; its rows already have files and are pointers, not specs.
+- Otherwise read `docs/epics.md`, find first story with no file in `docs/epics/` or `docs/epics/completed/` (a closed epic's files move there after its retro — never recreate one). Scan only epics with live `### Story` bodies — a collapsed epic (summary table) is closed; its rows already have files and are pointers, not specs.
 - Confirm: "Creating story {epic}-{story}: {title}?"
 
 ### Step 2 — Load documents via cache
 
-Check cache validity:
+Check cache validity by **git history, not modification time** — a fresh checkout or worktree stamps every file "now", so mtimes say nothing (DD-87). A file's last change is its last commit; a file with uncommitted edits (or untracked) uses its mtime, since it really did change after that commit:
 ```bash
-[ -f docs/epics/epic-{epic_num}-context.md ] \
-  && [ docs/epics/epic-{epic_num}-context.md -nt docs/prd.md ] \
-  && [ docs/epics/epic-{epic_num}-context.md -nt docs/architecture.md ] \
+changed() { { [ -z "$(git status --porcelain -- "$1" 2>/dev/null)" ] && git log -1 --format=%ct -- "$1" 2>/dev/null | grep .; } || date -r "$1" +%s 2>/dev/null || echo 0; }
+ctx=docs/epics/epic-{epic_num}-context.md
+[ -f "$ctx" ] && [ "$(changed "$ctx")" -ge "$(changed docs/prd.md)" ] \
+  && [ "$(changed "$ctx")" -ge "$(changed docs/architecture.md)" ] \
   && echo "valid" || echo "stale"
 ```
 

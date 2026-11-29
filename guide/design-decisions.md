@@ -1391,3 +1391,71 @@ was edited.
 **Not done.** A catalog for a custom table is synced like `Localizable` but was not tested. A
 macOS-only target must pass `--destination 'generic/platform=macOS'`. The guardrails block
 tripwire was reworded (it said only an IDE build merges strings), so the Swift block is `v5`.
+
+---
+
+### DD-87 — Eight fixes from running two story streams in worktrees: numbers at merge, closed epics filed away, freshness by git history, the owner gets device steps only
+
+**Context.** A SwiftUI project ran two parallel story streams (two independent epics, DD-84),
+each story in its own worktree on its own branch, merged by squash PR. Its first epic's retro
+and the stories after it surfaced eight places where the skills assumed one checkout, one
+branch, or a person at the simulator. Each fix has one home; other files point at it.
+
+1. **Deferred-item numbers are assigned at merge** (`deferred` → LOG-AND-SCHEDULE step 1,
+   NUMBER). Both branches took "the next number" from the last row and collided on every story;
+   each merge renumbered by hand. A branch now writes `D-new-{story}-{k}`; NUMBER, run on the
+   default branch after the merge, assigns real IDs in row order and replaces the token
+   everywhere. Who runs it: the flywheel orchestrator after its merge (and squash-merge.md);
+   for merges made elsewhere, the next `/deferred` on main and the boundary sweep (Pass 1b).
+   `code-review` and `dev-story` point at it; final-cycle.md keeps both sides' rows on conflict.
+2. **Closed epics move to `docs/epics/completed/`** (`epic-archive` → MOVE-COMPLETED, called by
+   `retrospective` after the stamp). The old rule "never move story files" existed only to keep
+   `create-story`'s "no file" glob from recreating a done story; two projects moved every file
+   of a retro'd epic anyway, because the active directory became unreadable. So the glob is fixed
+   instead of the practice forbidden: every lookup by epic (`create-story`, CONDENSE, `next`,
+   `status`, `e2e-tests`, `harvest-findings`, the retro's previous-retro read) checks
+   `docs/epics/{,completed/}`. The AGENTS.md template carries the row. A test plan under
+   `completed/` is a closed epic's: harvest routes its findings through deferred, never a new
+   `{N}.{last+1}`. Also fixed: the retro's Pass 1 globbed `epic-{N}-*.md` for story files, which
+   matches the context/plan/retro, not the stories.
+3. **`create-story`'s cache freshness compares git history, not mtime.** A fresh worktree
+   stamps every file "now", so `-nt` read every committed context cache as stale and
+   regenerated it on the first story of each worktree. A file's last change is now its last
+   commit (`git log -1 --format=%ct`); a file with uncommitted edits, or untracked, uses its
+   mtime because it really did change since. Outside git it falls back to mtime.
+4. **The owner gets device-only steps** (`epic-flywheel/test-plan-rollup.md`). The owner tests
+   only on physical devices; a simulator-reachable step handed to a person is work the agent
+   could do. Section A is now the agent's: automated, or captured and judged against the design
+   docs at the boundary and recorded (`[x] … — agent: {capture}` or an inline finding, which
+   harvest-findings reads). Section B is the owner's, and a step whose simulator part is
+   automated stays there reworded to what is left (VoiceOver speech, real system windows, icon
+   appearances) — no row claims coverage it does not give.
+5. **Evals assert membership or count, not position** (`evals` → BUILD 2c). A case asserting
+   "this story's release-guard entries are last" broke at the next merge that appended a row.
+6. **Seed names are searched as the bare name** (`demo-data-and-copy.md`). A street vetted
+   with the city in a quoted phrase was a real road in another state; a coined surname was a
+   real person. The phrase search proves absence only where it looked.
+7. **Simulator fault: an iPad stops following rotation** after SpringBoard crashes inside
+   XCTest's automation support (`simulator.md`). `simctl spawn <udid> launchctl stop
+   com.apple.backboardd` fixed it twice without a shutdown or erase. Extends DD-80: a fault is
+   `blocked`, and the developer and reviewer agents now stop and report it with evidence —
+   only the orchestrator restarts a simulator process, because a story's agent restarting a
+   shared device can break the other stream's run.
+8. **`/upgrade-project` finds a nested guardrails block** by its marker
+   (`git ls-files '*CLAUDE.md' | xargs grep -l …`) and re-syncs it where it lives. A project
+   moved the web block into `website/CLAUDE.md` to keep the root inside its line budget; the
+   upgrade would have added a second copy to the root. `setup`'s duplicate check points at it.
+
+**Paid for in bytes.** `lw-story-developer` was at its ceiling: its fault line was paid for by
+trimming conduct prose, and the baseline ratcheted down 4 bytes.
+
+**Not done.** `scripts/gh-track.sh sync` takes a caller's glob and is unchanged; the boundary's
+4b reconcile runs before the move.
+
+**Upgrade carries both to existing projects** — the ones that need them. `/upgrade-project`
+adds any `agents-template.md` Docs Structure row whose path is absent from `AGENTS.md`
+(keyed by path, inserted verbatim, nothing else touched; no table → reported). A general
+path check, not a one-off for `completed/`: same wording, and the next template row needs no
+new rule. It reports retro'd epics whose files are still in `docs/epics/` with the
+MOVE-COMPLETED command, but never runs it — moving and relinking epic files is planning
+content, and MOVE-COMPLETED already runs directly for epics closed before it existed.

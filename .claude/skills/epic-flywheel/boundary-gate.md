@@ -39,6 +39,7 @@ Collect the `### Invariant Verification` blocks recorded by dev-story across thi
 ## 4. Deferred sweep
 Two-pass, mirroring `/retrospective`:
 - **Pass 1:** scan this epic's story files for `[Defer]` entries not present in `docs/deferred-items.md`; LOG-AND-SCHEDULE any orphan so it gets a home.
+- **Pass 1b:** on the default branch, run deferred → **NUMBER** for any placeholder a merge brought in.
 - **Pass 2:** verify every logged deferred item has a non-empty `Scheduled As` pointing at open work. Report the count re-homed.
 
 ### 4a. CLAUDE.md budget check (zero-token, non-blocking)
@@ -71,15 +72,15 @@ Invariants: {v}/{t} verified
 Deferred re-homed this epic: {n} (0 orphans)
 Architecture learnings promoted: {n} → docs/architecture.md
 Test plan: docs/epics/epic-{N}-test-plan.md
-  {a} human steps (after subtracting {s} already-automated), {b} physical-device
-  • Simulator/local (section A): {a}  ← run these now; each flow lists what NOT to re-test
-  • Physical-device (section B): {b}  ← deferred to org-account pass
+  {a} agent steps (after subtracting {s} already-automated), {b} owner device steps
+  • Simulator/local (section A): {a}  ← worked by the agent: {f} findings recorded inline
+  • Physical-device (section B): {b}  ← yours — device-only steps
   • Automation gaps flagged: {g}  ← /e2e-tests candidates
 Commits this epic: {count} (granular: create/dev/review per story)
 ─────────────────────────────────────────────
 RECOMMENDED FLOW:
-  1. Work through the simulator/local test plan above, recording findings inline
-     under each scenario in docs/epics/epic-{N}-test-plan.md.
+  1. Walk section B on a device when you have one (or batch it into the
+     physical-device backlog), recording findings inline under each step.
   2. → Run /harvest-findings {N} to capture those findings, schedule the in-scope
        ones as story {N}.{last+1}, and reset the plan for re-test.
   3. → Then run /retrospective for Epic {N} to capture learnings
@@ -88,7 +89,7 @@ RECOMMENDED FLOW:
        collapses to a summary row; the full spec stays in each story file.
 
 Next:
-  • "test"      — walk me through the simulator test plan now
+  • "test"      — walk me through the device steps (section B) now
   • "harvest"   — run /harvest-findings {N} (do this after testing, before retro)
   • "retro"     — run the retrospective for Epic {N} (do this after harvesting)
   • "continue"  — skip retro and start epic-flywheel on Epic {N+1}

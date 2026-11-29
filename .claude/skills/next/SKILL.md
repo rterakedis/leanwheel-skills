@@ -26,8 +26,8 @@ grep -o 'retro: epic [0-9]*' docs/epics.md 2>/dev/null || echo "no retro stamps"
 grep -cE '^## Epic [0-9]' docs/epics.md 2>/dev/null            # 0 = freshly cut, epics not written yet
 ls docs/epics/releases/*.md 2>/dev/null || echo "no releases archived"
 echo "== stories =="
-grep -H -m1 '^status:' docs/epics/*.md /dev/null 2>/dev/null
-grep -H -m1 '^\*\*Status:\*\*' docs/epics/*.md /dev/null 2>/dev/null   # legacy format
+grep -H -m1 '^status:' docs/epics/*.md docs/epics/completed/*.md /dev/null 2>/dev/null
+grep -H -m1 '^\*\*Status:\*\*' docs/epics/*.md docs/epics/completed/*.md /dev/null 2>/dev/null   # legacy format
 echo "== test plans =="
 for p in docs/epics/epic-*-test-plan.md; do [ -e "$p" ] && echo "$p inline-findings:$(grep -cE '^[[:space:]]+[-*] ' "$p")"; done
 echo "== source tree =="

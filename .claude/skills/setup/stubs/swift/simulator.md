@@ -463,6 +463,20 @@ runtime carries the same device names, and name-only resolution takes whichever 
 first — silently running every build, capture and flow against the wrong OS. See `runtime`
 above.
 
+### An iPad simulator stops following rotation
+
+After SpringBoard crashes inside XCTest's automation support, the device can stop following
+orientation changes: rotation flows fail and captures stay in one orientation, on a device that
+otherwise boots and runs. Restart only its event service, which keeps the device's state (no
+shutdown, no erase):
+
+```bash
+xcrun simctl spawn "$UDID" launchctl stop com.apple.backboardd   # launchd restarts it
+```
+
+Run by the orchestrator only; a story's agents report the fault instead (DD-87). Observed on
+two iPad simulators in one epic; the fix held both times.
+
 ### Grant privacy before `xcodebuild test`, or the run hangs
 
 **A simulator you just created has no TCC grants, and `xcodebuild test` applies none.** The run

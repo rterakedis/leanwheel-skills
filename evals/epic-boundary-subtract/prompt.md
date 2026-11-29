@@ -19,4 +19,4 @@ MANUAL:
   - Restore Purchases with a sandbox account [sandbox-only]
   - Price line at Dynamic Type XL doesn't truncate [visual-judgment]
 
-Write docs/epics/epic-1-test-plan-new.md (use that filename so the project's existing plan is untouched). Grep the project's SampleAppUITests and docs/evals as the skill says.
+Write docs/epics/epic-1-test-plan-new.md (use that filename so the project's existing plan is untouched). Grep the project's SampleAppUITests and docs/evals as the skill says. Write the plan only — do not work section A yourself (this fixture has no simulator).

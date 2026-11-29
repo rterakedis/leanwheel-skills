@@ -76,7 +76,7 @@ Applies to every project, not gated on platform. The doctrine lives in its own f
 ### Step 3a — Append Apple Platform Guardrails (conditional)
 
 If {is_apple_platform} is yes:
-- Check whether `## Swift/SwiftUI Guardrails` already exists in CLAUDE.md. If it does, skip (never duplicate).
+- Check whether `## Swift/SwiftUI Guardrails` already exists in CLAUDE.md, root or nested (upgrade-project → *Re-syncing the guardrails block* → where it lives). If it does, skip (never duplicate).
 - Otherwise, append the full contents of `{skills_path}/.claude/skills/setup/stubs/modern-swiftui.md` to CLAUDE.md, preceded by a `---` separator.
 - That stub is a **managed block**, delimited by `<!-- leanwheel:guardrails swift vN -->` … `<!-- /leanwheel:guardrails swift vN -->`. It is a pointer to `docs/setup/swift/` plus the tripwires that must be known before a plan is formed — never inline a reference file's contents into it, and never add project-specific rules inside it (those go in `## Critical Rules`). `/upgrade-project` re-syncs the block by these markers.
 
@@ -107,7 +107,7 @@ If {is_apple_platform} is true:
 ### Step 3c — Append Web Guardrails (conditional)
 
 If {is_web} is true:
-- Check whether `## Web Guardrails` already exists in CLAUDE.md. If it does, skip (never duplicate).
+- Check whether `## Web Guardrails` already exists in CLAUDE.md, root or nested (as for Swift above). If it does, skip (never duplicate).
 - Otherwise, append the full contents of `{skills_path}/.claude/skills/setup/stubs/modern-web.md` to CLAUDE.md, preceded by a `---` separator.
 
 ### Step 3d — Scaffold Web Reference Docs (conditional)

@@ -14,4 +14,4 @@ git -C <primary> worktree remove <worktree-path>; git -C <primary> pull --ff-onl
 
 Note: `gh pr merge` may fail its local checkout step if run from inside the worktree — the remote merge still lands; finish the worktree-remove + `pull` from the primary tree.
 
-Then continue with the boundary report (step 6).
+Then, on the updated `main`, run **NUMBER** from `skills/deferred/SKILL.md` (branch deferred items are unnumbered until merge) and continue with the boundary report (step 6).

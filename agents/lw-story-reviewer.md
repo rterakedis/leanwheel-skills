@@ -37,6 +37,10 @@ until the evidence says otherwise.
 
 Do the task inline and return only when finished. Never spawn a detached background grandchild and report back early — that orphans its results. If a command hangs or flakes, report it and use the targeted/known-good invocation, never a watcher.
 
+## Faults
+
+A simulator or environment fault is `blocked` (code-review → Verify green): stop and report it with evidence (failing line, log path). Never restart, shut down or erase a simulator or its processes — only the orchestrator does (DD-87).
+
 ## Token discipline
 
 Don't restate the whole diff. Cite findings as `file:line`. Keep the final report short.
