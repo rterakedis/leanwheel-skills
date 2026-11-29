@@ -76,9 +76,18 @@ Write results into the story file under `### Design Verification` (create if mis
 ```markdown
 ### Design Verification
 - Surfaces verified: {list} ({N} screenshots: light/dark × sizes)
+- Captures: {kept path}
 - [x] {check that passed}
 - [ ] [HIGH/MEDIUM/LOW] {mismatch} — expected {token/state from contract}, observed {what rendered}
 - Manual verification required: {none | list of steps}
+```
+
+**Captures outlive the worktree (DD-88).** `.leanwheel/` is ignored, so a worktree's captures are deleted with it — while the story record, the epic test plan and the owner still cite them. Keep the set you judged in the main checkout and record that path as `Captures:`:
+
+```bash
+keep="$(git rev-parse --path-format=absolute --git-common-dir)/../.leanwheel/sim/kept/{epic}-{story}"   # standalone: a date
+mkdir -p "$keep" && cp -R {the shots dir or files you judged} "$keep/"
+[ -f "$keep/../../.gitignore" ] || printf '*\n' > "$keep/../../.gitignore"   # keep .leanwheel/sim/ self-ignoring
 ```
 
 Severity: `HIGH` = wrong/missing state, unreadable text, broken layout, missing dark mode on a load-bearing surface. `MEDIUM` = off-token value, spacing drift. `LOW` = polish nits.

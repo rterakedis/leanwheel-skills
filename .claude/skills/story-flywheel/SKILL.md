@@ -50,8 +50,7 @@ description: Runs the per-story loop of create story, dev story, and independent
 4. **Determine delegation mode + model routing.**
    - Set `swift_project = true` if `docs/setup/swift/` exists OR an `.xcodeproj` / `.xcworkspace` / `Package.swift` is present in the repo; otherwise `false`.
    - Check whether the leanwheel subagents are available (the plugin ships `lw-story-creator`, `lw-story-developer`, `lw-story-reviewer` as agent types).
-   - **Subagents available (default, preferred):** run in **subagent-delegation mode** — each phase is spawned as its subagent via the Agent tool, with the model selected automatically (see Subagent Delegation & Model Routing). No manual model switching. Announce once:
-     > Running the flywheel with subagent delegation — each phase runs in its own context with its model chosen automatically (Sonnet for create/review{; Opus for dev-story since this is a Swift project | ; Sonnet for dev-story too, per swift_project}). You'll only be asked to weigh in at clarifications, the per-story checkpoint, and epic boundaries.
+   - **Subagents available (default, preferred):** run in **subagent-delegation mode** — each phase is spawned as its subagent via the Agent tool, with the model selected automatically (see Subagent Delegation & Model Routing). No manual model switching. Say once that you'll ask only at story-writing, the checkpoint, and epic boundaries.
    - **Subagents unavailable (fallback):** run every phase inline on the current session model — no mid-session model switching. Read [inline-fallback.md](inline-fallback.md) now.
 
 ---
@@ -93,7 +92,7 @@ Wait for the subagent's report, then act on its structured fields:
 - Inline execution is legal only in the documented fallback when subagents are unavailable.
 
 **A report missing its required fields is a non-return.**
-- Each subagent owes a fixed set of report fields — `STORY FILE`/`EPIC CONTEXT` for the creator, `STATUS`/`BUILD & TEST` for the developer, the `RUBRIC` line and `STATUS` for the reviewer, and `RAN`/`RELIED ON` for both (see each agent def's "Report back").
+- Each subagent owes a fixed set of report fields — `STORY FILE`/`EPIC CONTEXT`/`NEW STRINGS` for the creator, `STATUS`/`BUILD & TEST` for the developer, `RUBRIC`/`STRINGS SHIPPED`/`STATUS` for the reviewer, and `RAN`/`RELIED ON` for both (see each agent def's "Report back").
 - If a subagent's final message is missing any of these — including a message that only narrates what it's about to do next, e.g. "I'll stop polling now and wait for the test suite to notify me" — the phase has **not** returned, no matter how long it ran.
 - Resume it with SendMessage rather than proceeding: ask it to finish and emit the missing fields.
 - Never advance to the next phase, the checkpoint, or a commit on a narration-only message standing in for a report.
@@ -101,6 +100,14 @@ Wait for the subagent's report, then act on its structured fields:
 **Wait loops key on a specific PID or artifact, never on "no matching process anywhere."**
 - When a subagent (or this thread) waits on a long-running command — a full test suite, a build — poll the specific PID it started or a completion marker/artifact that command produces.
 - Never a condition like "no process of this kind is running" (e.g. a `ps aux | grep xcodebuild` emptiness check): the orchestrator or a sibling story may run the same tool concurrently, so that condition can stay permanently false and the wait never ends.
+
+**What reaches the owner: questions, not progress (DD-88).** A phase returning is not news — write nothing to the owner between spawns. What reaches them needs an answer: the Phase 1 pause, a `decision-needed` finding, the checkpoint, a HALT or pause. Status waits until asked. The owner may read a question hours later on a phone, so each one stands on its own:
+- what the screen or rule is, in a sentence;
+- each option, with what it does and what it costs;
+- a recommendation, with its reason;
+- for a UX question, its visual reference (mockup or wireframe path and frame, or a capture path).
+
+The creator's `CLARIFICATIONS NEEDED` and the reviewer's `DECISIONS NEEDED` items arrive in this shape. An item missing a part is a non-return: resume the agent for it; never fill it in from this thread.
 
 ---
 
@@ -113,10 +120,10 @@ Repeat until the epic is complete (see **Exit Conditions**). In fallback mode, e
 Spawn `lw-story-creator` (default model: Sonnet) via the Agent tool. Prompt it with the story identifier (`{epic}.{story}`) so create-story skips identification.
 
 1. Wait for the story file to be written and GitHub issue updated.
-2. From the subagent report, capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`.
+2. From the subagent report, capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`, `NEW STRINGS`.
 3. **Epic context check (zero-token):** confirm `docs/epics/epic-{N}-context.md` exists on disk (`EPIC CONTEXT` says whether it was generated or reused this phase). If missing, re-spawn the creator with an explicit prompt to run create-story's **Generate Cache** section before proceeding — the cache is a Phase-1 deliverable every later story depends on (token economy, `## Prior Story Learnings`).
-4. **Clarification surfacing:** if the report lists material clarifications (defaults the subagent assumed), present them to the user now as a human-decision pause before Phase 2 (the Clarification Gate at the orchestration layer). Record the user's answers back into the story file (or confirm the assumed defaults) before proceeding.
-5. Do not proceed to Phase 2 until the story file path is in hand and clarifications are resolved.
+4. **Owner pause before the build (zero-token gate):** `CLARIFICATIONS NEEDED` or `NEW STRINGS` not `none` → put both to the owner now, in one message: the questions, then the strings as one batch to approve or edit (skip the strings only if the owner said wording needs no sign-off). Record the answers in the story file. Which questions must wait for the owner: create-story → Clarification Gate.
+5. Do not proceed to Phase 2 until the story file path is in hand and both are answered.
 
 ### Phase 2 — Dev Story
 
@@ -215,7 +222,7 @@ After "continue":
    ```
    Fall back to scanning `docs/epics.md` for the next story with `Status: not started` or no file.
 
-2. If a next story exists in the **same epic**: announce "Moving to {epic}.{next_story}: {title}." and return to **Phase 1**.
+2. If a next story exists in the **same epic**: return to **Phase 1**.
 
 3. If no stories remain in the current epic: proceed to **Phase 5b — Epic Boundary Gate**.
 
@@ -261,4 +268,4 @@ Reported inline as described in Phase 2. Flywheel does not auto-resume.
 - The flywheel does not commit unless the user pre-authorizes it. You own the commit gate between stories.
 - GitHub tracking is handled by the sub-skills (create-story, dev-story, code-review) — flywheel does not call tracking ops directly.
 - If GitHub is unavailable, flywheel falls back to `docs/epics.md` Status fields for all story discovery.
-- Deferred items are logged and scheduled by `skills/deferred/SKILL.md` (called via code-review): SCHEDULE tries SLOT-INTO-BACKLOG first (an AC on the best matching not-started backlog story), and only creates a new remediation story if no suitable slot exists. The Phase 4 checkpoint shows each D-ID and the story it was slotted into or created as.
+- Deferred items are logged and scheduled by `skills/deferred/SKILL.md` (via code-review); the Phase 4 checkpoint shows each D-ID and the story it landed in.

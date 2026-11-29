@@ -66,6 +66,6 @@ scripts/sim.sh launch --uitest --seed heavy --route {route}   # every flag the a
 The `Automated — do not re-test:` line is mandatory on every section-A flow (write `none` only when the flow genuinely has no coverage — and then expect the flow to be an automation gap).
 
 ## After writing
-- **Work section A yourself** before the boundary report: capture each step (`scripts/sim.sh shots`/`flow` with its Starting-state flags; web: the dev server in a headless browser) and judge it against `docs/ux/DESIGN.md` / `EXPERIENCE.md`. Pass → `- [x] … — agent: {capture path}`; fail → an indented finding bullet under the step (harvest-findings reads it); unreachable after all → move it to B, or flag it as an automation gap. `{f}` = findings recorded.
+- **Work section A yourself** before the boundary report: capture each step (`scripts/sim.sh shots`/`flow` with its Starting-state flags; web: the dev server in a headless browser) and judge it against `docs/ux/DESIGN.md` / `EXPERIENCE.md`. Pass → `- [x] … — agent: {capture path}`, the capture kept outside the worktree per design-verify → Step 4 (`{epic}-{story}` = `epic-{N}-boundary`); fail → an indented finding bullet under the step (harvest-findings reads it); unreachable after all → move it to B, or flag it as an automation gap. `{f}` = findings recorded.
 - Also **append section B's items to a persistent cross-epic backlog** `docs/testing/physical-device-backlog.md` (create if absent), tagged with the epic.
 - Delete the `.epic-{N}-test-plans.md` scratch file after writing.

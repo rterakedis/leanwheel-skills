@@ -73,7 +73,7 @@ For each story in the epic, in story order. Spawn each phase as its subagent (co
 
 **"Spawn" = a literal Agent tool call** (`subagent_type` = `lw-story-creator` / `lw-story-developer` / `lw-story-reviewer` / `lw-docs-sync`), per story-flywheel → **Spawning a phase** — if a step ends with no Agent call in the transcript, the step did not run.
 
-Its **non-return rule** and PID/artifact wait loops apply here unchanged (DD-21): a report missing its required fields means the phase hasn't returned — resume the subagent via SendMessage, don't advance.
+Its **non-return rule**, PID/artifact wait loops and **What reaches the owner** (questions, never progress — a silent advance stays silent) apply here unchanged (DD-21, DD-88): a report missing its required fields means the phase hasn't returned — resume the subagent via SendMessage, don't advance.
 
 ### GitHub tracking is orchestrator-owned (do not delegate-and-hope)
 
@@ -96,9 +96,9 @@ bash scripts/gh-track.sh close {issue#} "Story {e}.{s} complete"   # final: done
 - If `gh` is unavailable the script prints `skip: gh unavailable` and exits 0 — note that once in the boundary report rather than claiming issues were updated.
 
 ### Step 1 — Create Story → commit
-Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`.
+Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`, `NEW STRINGS`.
 - **Epic context gate (zero-token, orchestrator-owned):** run `[ -f docs/epics/epic-{N}-context.md ]`. The creator must have generated or reused it (report field `EPIC CONTEXT`). If the file is absent, re-spawn `lw-story-creator` with an explicit prompt to run create-story's **Generate Cache** section for Epic {N}, then re-check. Never advance to Step 2 or commit while the file is missing (DD-23).
-- **Clarification Gate (the one mandatory human pause inside a story):** if the report lists *material* clarifications, surface them now and wait for answers; record them into the story file. One-default ambiguities are recorded as stated assumptions and do not pause.
+- **Owner pause before the build (the one mandatory human pause inside a story, autonomy level notwithstanding):** per story-flywheel → Phase 1 step 4 — the clarifications and the `NEW STRINGS` batch in one message; wait, and record the answers into the story file before Step 2. A behaviour question always pauses; only a pure-preference default is a stated assumption that does not (create-story → Clarification Gate).
 - **Cross-story prerequisite check:** if `PREREQUISITES` names a runtime artifact owned by a *later* story in this or another epic, flag a sequencing risk now — the legitimate "not built yet" case belongs at story-design time, not as a fake bug later.
 - **Track:** `gh-track.sh transition {issue#} ready-for-dev`.
 - **Commit:** `story {epic}.{story}: create` (stages the story file + the epic context cache if generated/updated this step + any tracking/epics edits).
