@@ -167,3 +167,15 @@ project edit. Non-Swift resources — `.xcstrings`, `.json`, `.storekit`, asset 
 still need adding to **Copy Bundle Resources** by hand. A resource that is present on disk,
 committed, and simply not in the bundle fails at runtime with "file not found" for a file you
 can see.
+
+---
+
+## A release guard's search must read its input to the end
+
+A release guard greps a Release binary's `strings` for DEBUG-only text and fails when it finds
+one. Under `set -o pipefail`, `printf '%s' "$text" | grep -q …` or `… | awk '… exit'` is a
+fail-open: the reader exits at its first hit, the writer dies of SIGPIPE on a large `strings`
+output, the pipeline reports failure, and a real leak reads as "not found" and the guard
+prints OK. Feed the text as a here-string (`grep -q … <<<"$text"`) or let the reader consume
+all input. Plant a leak near the top of a large input in the guard's self-test so the case
+stays covered.

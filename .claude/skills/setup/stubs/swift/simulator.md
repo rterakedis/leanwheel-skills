@@ -56,7 +56,11 @@ whatever is missing.
 
 Config is derived once into `.leanwheel/sim.json` (scheme, bundle id, URL scheme, UI
 test target, devices, inferred permissions). Delete that file to re-derive. Edit
-`devices` there to target different simulators.
+`devices` there to target different simulators, or export `SIM_DEVICE_IPHONE` /
+`SIM_DEVICE_IPAD` (or pass `--device`) so a second stream's session drives its own simulator;
+every run prints the device it uses first. Add `"routes": ["today", ...]` (the app's route
+names) and `sim.sh` refuses an unknown `--route` instead of capturing the root screen; each
+`flow <Name>` writes its own `flow-<name>.log`.
 
 **`.leanwheel/sim.json` is committed** — every value in it is project-scoped, never
 machine-scoped. The container path is stored relative to the repo root and the build
