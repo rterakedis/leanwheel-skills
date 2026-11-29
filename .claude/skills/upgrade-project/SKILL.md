@@ -65,6 +65,7 @@ Check these:
 | Simulator harness | `scripts/sim.sh` present + executable, and `docs/setup/swift/simulator.md` present (only if `is_apple`); on CONFLICT also report **capability skew** (below) |
 | Catalog sync | `scripts/xcode-catalog-sync.py` present + executable (only if `is_apple`); the Swift guardrails block is at least `v4` (carries the String Catalog tripwire); `docs/setup/swift/xcode-footguns.md` contains `leaves the String Catalog stale`. See *Replacing a hand-rolled catalog sync* below |
 | Docs structure | `## Docs Structure`, `## Task Tracking Emoji` in CLAUDE.md |
+| AGENTS.md rows | each row of `setup/agents-template.md`'s `## Docs Structure` table whose path (first cell) is absent from `AGENTS.md` → ADD; see *Adding AGENTS.md rows* |
 
 **Stub-install verification.** Walk every stub under `{skills_path}/.claude/skills/setup/stubs/`
 that applies to this project's surfaces, using the target mapping the rows above already
@@ -207,6 +208,13 @@ In dependency order, applying only ADD and REFRESH items:
    carries a one-line pointer to it (check-then-add). If a legacy project has the doctrine
    inlined under `## Simplicity & Anti-Over-Engineering`, install the file and offer to
    collapse the inlined block to the pointer — never inline it again.
+
+   **Adding AGENTS.md rows.** AGENTS.md is owner-edited, never re-rendered. Keyed by path only
+   (`grep -F` the backticked first cell), so owner rewording of other cells is never a gap.
+   Insert each missing template row verbatim after the last row of the `## Docs Structure`
+   table; touch nothing else. No such table → report `AGENTS.md: Docs Structure table not
+   found — add rows by hand`, don't guess. A row the owner removed on purpose comes back as an
+   ADD each run; declining it in the plan skips it.
 6. **Manifest:** if a legacy `.bmad-lite/` directory exists, rename it to `.leanwheel/`
    first (contents unchanged). Then write/update `.leanwheel/manifest.json` with the
    current `scaffolded_at` date, surfaces, and asset flags (incl. `catalog_sync` on Apple projects).
@@ -225,6 +233,9 @@ Print:
 - Next steps: if hooks were newly added, note they take effect on the next session
   (Claude Code loads `settings.json` hooks at startup); suggest a quick
   `/status` or a trial `/story-flywheel` run to confirm subagents resolve.
+- **Closed epics not filed:** for each `retro: epic {N}` stamp in `docs/epics.md` whose files
+  still match `docs/epics/{N}-*.md`, report `Epic {N}: retro'd, not filed — run /epic-archive
+  MOVE-COMPLETED {N}`. Report only; this skill never moves epic files.
 
 ## Notes
 
