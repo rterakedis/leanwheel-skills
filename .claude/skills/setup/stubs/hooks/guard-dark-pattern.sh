@@ -24,7 +24,8 @@ else
 fi
 
 [ -z "${file}" ] && exit 0
-[ -z "${added// }" ] && exit 0
+# Nothing but whitespace -> nothing to scan. A regex test, not ${added// } (quadratic on big payloads).
+[[ $added =~ [^[:space:]] ]] || exit 0
 
 # UI-bearing source only. Deliberately exclude .md so planning docs / content that
 # *discuss* dark patterns don't trip the hook.

@@ -33,7 +33,8 @@ $(git diff --cached 2>/dev/null || true)"
   fi
 fi
 
-[ -z "${scan_text// }" ] && exit 0
+# Nothing but whitespace -> nothing to scan. A regex test, not ${scan_text// } (quadratic on big payloads).
+[[ $scan_text =~ [^[:space:]] ]] || exit 0
 
 # --- secret signatures ----------------------------------------------------
 # High-signal patterns only — kept tight to avoid false positives that would

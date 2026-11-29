@@ -63,5 +63,32 @@ payload "app.txt" 'nothing to see' > "$T/clean.json"
 bash "$HOOKS/guard-secrets.sh" < "$T/clean.json" >/dev/null 2>&1; rc=$?
 check "guard-secrets: a clean 300 KB write passes (exit 0)" eq "$rc" 0
 
+# Speed: `${var// }` is quadratic on large payloads with many spaces (20 s+ at 300 KB in a blocking
+# hook). A spacey 6000-line payload must be decided within a small bound, still blocking a planted
+# secret and still passing clean and all-whitespace payloads. Portable timing: SECONDS, no `timeout`.
+spacey="$(yes 'a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f' | head -n 6000)"
+timed() {  # timed <json file> — sets rc and elapsed (whole seconds)
+  local t0=$SECONDS pid
+  bash "$HOOKS/guard-secrets.sh" < "$1" >/dev/null 2>&1 & pid=$!
+  # Watchdog: a slow hook is killed at 10 s so the test fails fast instead of hanging for minutes.
+  while kill -0 "$pid" 2>/dev/null && [ $((SECONDS - t0)) -lt 10 ]; do sleep 0.2; done
+  local timedout=0
+  if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid" 2>/dev/null; timedout=1; fi
+  wait "$pid" 2>/dev/null; rc=$?
+  [ "$timedout" -eq 0 ] || rc=124
+  elapsed=$((SECONDS - t0))
+}
+payload_spacey() { jq -n --arg c "$1
+$spacey" '{tool_name:"Write",tool_input:{file_path:"app.txt",content:$c}}'; }
+payload_spacey 'AKIAABCDEFGHIJKLMNOP' > "$T/s-secret.json"
+payload_spacey 'nothing to see' > "$T/s-clean.json"
+jq -n --arg c "$(printf '%*s' 300000 '')" '{tool_name:"Write",tool_input:{file_path:"a.txt",content:$c}}' > "$T/s-blank.json"
+timed "$T/s-secret.json"; check "guard-secrets: a secret in a 300 KB spacey write is blocked (exit 2) within 5 s (took ${elapsed}s)" \
+  eq "$rc/$((elapsed < 5))" "2/1"
+timed "$T/s-clean.json"; check "guard-secrets: a clean 300 KB spacey write passes (exit 0) within 5 s (took ${elapsed}s)" \
+  eq "$rc/$((elapsed < 5))" "0/1"
+timed "$T/s-blank.json"; check "guard-secrets: a 300 KB all-space write passes (exit 0) within 5 s (took ${elapsed}s)" \
+  eq "$rc/$((elapsed < 5))" "0/1"
+
 echo "-- $PASS/$((PASS + FAIL)) checks passed"
 [ "$FAIL" -eq 0 ]

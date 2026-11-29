@@ -26,7 +26,8 @@ else
 fi
 
 [ -z "${file}" ] && exit 0
-[ -z "${added// }" ] && exit 0
+# Nothing but whitespace -> nothing to scan. A regex test, not ${added// } (quadratic on big payloads).
+[[ $added =~ [^[:space:]] ]] || exit 0
 
 case "$file" in
   *.swift)            kind="swift" ;;

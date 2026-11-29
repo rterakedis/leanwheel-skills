@@ -1313,8 +1313,10 @@ guard printed OK on a real leak.
 already pushes `origin <branch>` and has no pull step, so nothing changed (checked against a
 `git worktree add --no-track` worktree). The release guard itself is project-declared and not
 shipped, so only its rule and the shipped scripts could be fixed. Other `| head -1` uses
-under `pipefail` read tiny outputs and were left. `guard-secrets.sh`'s `${scan_text// }` test is
-quadratic on large payloads with many spaces; noted, not changed.
+under `pipefail` read tiny outputs and were left. The hooks' `${var// }` emptiness test is
+quadratic on large payloads with many spaces (a 300 KB spacey write took over 20 s in the blocking
+`guard-secrets.sh`); fixed in all four hooks with `[[ $var =~ [^[:space:]] ]] || exit 0` (ms, bash
+3.2-safe). It now also treats tab/newline-only text as empty, which has nothing to scan anyway.
 
 **Tests.** `scripts/test/sim-fixes.sh` (PATH shims, no Simulator), `evals-runner.sh` (extended),
 `sabotage-emptydir.sh`, `hook-pipefail.sh`; each fails against the previous scripts.
