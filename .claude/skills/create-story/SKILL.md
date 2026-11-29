@@ -102,7 +102,8 @@ If the story adds or changes user-visible UI and `docs/ux/DESIGN.md` / `docs/ux/
    - Required states for each surface (empty / loading / error / offline, with the specced copy and placement)
    - Applicable platform checklist items (HIG items for Apple; guardrail items for web)
 3. If `docs/ux/components-built.md` exists, list the existing components this story reuses — the dev session does not create a near-duplicate of an inventoried component.
-4. If the UI the story needs has no coverage in EXPERIENCE.md (no surface, no states), flag it to the user before writing — a design gap, not a license to improvise.
+4. If a surface the story changes has a visual reference (a mockup or wireframe the UX docs link, e.g. under `docs/ux/mockups/` or `docs/ux/wireframes/`), name it under **Visual reference**, and add a task to update it in this branch when the story changes what that surface shows. A stale reference misleads the next story and every owner question that cites it (DD-88).
+5. If the UI the story needs has no coverage in EXPERIENCE.md (no surface, no states), flag it to the user before writing — a design gap, not a license to improvise.
 
 Dev sessions read the Design Contract, never `docs/ux/` (DD-52).
 
@@ -135,10 +136,10 @@ After user approves, append to cache's `## Prior Story Learnings`:
 
 Do not write the story while any **material** flow is ambiguous — one whose resolution would change an AC or a task. From the Behavior Contract and edge-case enumeration, separate:
 
-- **Stated assumptions** — ambiguities with one sensible default. Record the assumption inline (e.g. "assuming soft-delete") and proceed; the user corrects at review if wrong.
-- **Material ambiguities** — genuine forks where you cannot pick a default without guessing at product intent (which state wins on conflict? is partial success allowed? what happens on re-entry?). A proposed new dependency or single-caller abstraction is a material item — confirm it earns its place.
+- **Stated assumptions** — pure preferences with one sensible default: how something looks, its order or placement. Record the assumption inline (e.g. "assuming the action sits in the toolbar") and proceed; the user corrects at review if wrong.
+- **Material ambiguities** — any question about what the app *does*, even when a default looks sensible: which state wins on conflict, what is allowed or blocked, what is kept or lost (soft- or hard-delete?), whether partial success is allowed, what happens on re-entry. A behaviour default written into a story gets revised after the build, at several times the cost of asking (DD-88). A proposed new dependency or single-caller abstraction is a material item — confirm it earns its place.
 
-If any material ambiguity exists, **stop and ask the user** — list them concisely and wait for answers. Simple stories with no material ambiguity skip straight to writing; do not invent questions to satisfy the gate.
+If any material ambiguity exists, **stop and ask the user** — each question in the shape of story-flywheel → *What reaches the owner* (the rule or screen, options with effect and cost, a recommendation with its reason, the visual reference for a UX question) — and wait for answers. Simple stories with no material ambiguity skip straight to writing; do not invent questions to satisfy the gate. Wording is not asked here: it goes to the owner as the `### New Strings` batch.
 
 In the autonomous flywheel this gate surfaces as a normal human-decision pause (Phase 1 blocks until create-story returns the story file).
 
@@ -149,6 +150,7 @@ Use template. Rules:
 - Dev Notes: everything dev session needs (extract content, don't say "see docs")
 - ACs: Given/When/Then format, independently testable; every material edge case from the Behavior Contract has its own AC
 - References: cite specific files/sections
+- **New Strings:** every user-facing string the story adds or changes (labels, messages, alerts, accessibility labels and hints), verbatim, each with where it shows, under `### New Strings` — or `none`. The developer uses them verbatim; the list reaches the owner as one batch now, not one string at a time as the build meets them (DD-88)
 
 - **Done stories are immutable** — never reopen a `status: done` story; author a new story `{N}.{last+1}` instead (per harvest-findings, DD-33)
 

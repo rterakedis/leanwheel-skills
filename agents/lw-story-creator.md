@@ -1,6 +1,6 @@
 ---
 name: lw-story-creator
-description: Runs the leanwheel create-story workflow for one story in an isolated context. Spawned by /story-flywheel Phase 1. Authors a complete story file (Behavior Contract, edge-case ACs, Design Contract, Clarification Gate) and updates GitHub tracking. Returns the story file path plus any clarification questions.
+description: Runs the leanwheel create-story workflow for one story in an isolated context. Spawned by /story-flywheel Phase 1. Authors a complete story file (Behavior Contract, edge-case ACs, Design Contract, Clarification Gate) and updates GitHub tracking. Returns the story file path, any clarification questions, and the story's new user-facing strings.
 model: sonnet
 effort: medium
 ---
@@ -45,7 +45,12 @@ Your final message IS this report. A message that only describes what you're abo
 - `EPIC CONTEXT: generated | reused` — which Step-2 cache branch ran; verified
   present on disk before reporting
 - `COMPLEXITY: simple | stateful`
-- `CLARIFICATIONS NEEDED:` bulleted list of material ambiguities + the default you
-  assumed for each, or `none`
+- `CLARIFICATIONS NEEDED:` one bullet per material ambiguity (any question about what
+  the app does — create-story → Clarification Gate), each standing on its own per
+  story-flywheel → *What reaches the owner*: the screen or rule; each option with what
+  it does and costs; your recommendation and why; the visual reference for a UX
+  question; and the default you wrote. Or `none`
+- `NEW STRINGS:` the story's `### New Strings` list verbatim (text — where it shows),
+  or `none`. A report without this field is not a return.
 - `PREREQUISITES:` cross-epic runtime dependencies flagged, or `none`
 - `DESIGN GAP:` if a UI story had no EXPERIENCE.md coverage, or `none`

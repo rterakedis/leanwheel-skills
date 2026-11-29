@@ -1324,3 +1324,79 @@ trimming conduct prose, and the baseline ratcheted down 4 bytes.
 **Not done.** `scripts/gh-track.sh sync` takes a caller's glob and is unchanged; the boundary's
 4b reconcile runs before the move. `upgrade-project` does not add the AGENTS.md row to an
 existing project — it does not manage AGENTS.md at all.
+
+### DD-88 — What reaches the owner is a question that stands on its own, asked when the story is written; captures outlive the worktree
+
+**Context.** A SwiftUI project ran an epic through the flywheel on two parallel streams, each
+story in its own worktree, with an owner who checks in from a phone. Its retro adopted six
+rules about how the orchestrator talks to the owner and what a story leaves behind. Each was
+judged against this repo: a rule general to any flywheel run gets one home here; a rule that
+only holds for that project's setup stays out.
+
+1. **Questions, not progress** — general. Home: story-flywheel → *What reaches the owner*
+   (epic-flywheel points at it). The owner came back to a run of "phase done" messages posted
+   as sub-agents finished, could not find where the last turn ended, and had to ask for the
+   status and the open questions. Now nothing is written between spawns; what reaches the
+   owner needs an answer — the Phase 1 pause, a `decision-needed` finding, the checkpoint, a
+   HALT or pause. Those stay because each asks something; the Phase 5 "Moving to …" line and
+   the long activation banner went, because they ask nothing. epic-flywheel's silent
+   auto-advance already matched.
+2. **Behaviour questions reach the owner when the story is written** — general. Home:
+   create-story → Clarification Gate. The gate's old split ("one sensible default" → stated
+   assumption) let a behaviour question through on a plausible default; one story was written
+   that way and revised three times after the build. The split is now by kind: a question about
+   what the app does always asks, even with a sensible default; only a pure preference (look,
+   order, placement) proceeds as a stated assumption. The creator still writes the story (it
+   cannot prompt from a subagent) and returns the question; the flywheels' Phase 1 / Step 1
+   pause — the one mandatory pause inside a story in either flywheel — holds the build until it
+   is answered.
+3. **New strings approved in one batch at story-writing** — general. Home: create-story →
+   Write Story File (`### New Strings` in the template) plus the creator's `NEW STRINGS`
+   report field (DD-01). The orchestrator's zero-token gate: the field is required (missing =
+   non-return), and a non-`none` value joins the Phase 1 pause as one batch. Strings had been
+   approved one at a time as the build met them, each a round trip. An owner who says wording
+   needs no sign-off skips the batch; the list stays in the story either way.
+4. **Captures survive worktree removal** — general, in this form: a capture that a committed
+   record cites must outlive the worktree. Home: design-verify → Step 4. `.leanwheel/` is
+   ignored, so `sim.sh shots` captures live in the worktree that took them and are deleted
+   with it; one story's screenshots were lost that way. This repo had the same hole: the
+   boundary's section-A records cite `agent: {capture path}`, and `squash-merge.md` removes the
+   worktree right after. design-verify now copies the judged set to the main checkout's
+   self-ignoring `.leanwheel/sim/kept/{epic}-{story}/` (found through
+   `git rev-parse --git-common-dir`, so the same command works in a worktree and in the main
+   checkout) and records it as `Captures:`; test-plan-rollup.md points at it. Not taken:
+   *sending* each merged story's screenshots to the owner — that owner's preference, not a
+   flywheel need.
+5. **A story that changes a screen updates its wireframe in the same branch** — general only
+   where the project keeps visual references. Home: create-story → Design contract extraction
+   item 4 (runs only with `docs/ux/`), and the template's **Visual reference** row. This repo's
+   UX model has optional mockups and wireframes (`docs/ux/mockups/`, `docs/ux/wireframes/`,
+   mocked vs spine-only surfaces in `spec`), so the rule is conditional: when a changed surface
+   has one, the Design Contract names it and the story carries the task that updates it. A
+   task is the verifiable artifact; no reviewer pass was added. Two redraws were found owed
+   at that retro, and a stale frame misleads every owner question that cites it (rule 6).
+6. **Every question to the owner stands on its own** — general. Home: story-flywheel → *What
+   reaches the owner* (the shape), carried by the creator's `CLARIFICATIONS NEEDED` and the
+   reviewer's `DECISIONS NEEDED` (both agent defs point at it); create-story's gate cites it.
+   The shape: what the screen or rule is, each option with what it does and costs, a
+   recommendation with its reason, and for a UX question its visual reference. An item missing
+   a part is a non-return: the orchestrator holds only short reports, so it resumes the agent
+   rather than filling the gap from memory.
+
+**Judged project-specific, left out.** The decisions *dashboard* that carried rule 6's
+questions (a gitignored page the owner answers on a phone) is that project's channel; the
+question shape is general, the channel is not. The order in which the orchestrator answers a
+sub-agent's question itself (decision log → wireframes → platform guidelines → setup guides)
+was already covered by create-story reading the docs before it calls anything ambiguous.
+Deferred numbering at merge was DD-87.
+
+**Paid for in bytes.** story-flywheel's SKILL.md grew 358 bytes and stays under its 20 KB
+budget: the new block was paid for in part by cutting the activation banner, the "Moving to"
+announcement and a restatement of the deferred skill's SCHEDULE logic. `lw-story-developer`
+is untouched; `lw-story-reviewer` grew 72 bytes and stays under 4 KB.
+
+**Not done.** No eval drives a whole flywheel to assert silence between spawns — that needs a
+multi-spawn run; the shape and the classification are tested on the creator instead
+(`create-story-owner-questions`). design-verify's capture-keeping is untested (it needs a
+simulator or browser). code-review does not check that a string in the diff appears in
+`### New Strings`.

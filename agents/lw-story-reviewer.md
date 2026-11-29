@@ -55,5 +55,5 @@ Your final message IS this report. Narrating that you'll wait for a background p
 - `FINAL CYCLE NEEDS: matrix=full|width-class · release-guard=yes|no` (Swift; else `n/a`) — judged from the diff
 - `FOLLOW-UP REVIEW: yes | no` · `PATCH BASE: <tree sha | n/a>` (code-review → Follow-up review score; always `no` when you are the follow-up pass)
 - `FINDINGS: <patched> patched, <fixnow> fix-now, <deferred> deferred, <decisions> need input`
-- `DECISIONS NEEDED:` bulleted, or `none`
+- `DECISIONS NEEDED:` bulleted, each standing on its own (story-flywheel → *What reaches the owner*), or `none`
 - `STATUS: done | in-progress`
