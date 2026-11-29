@@ -1,11 +1,34 @@
-# Xcode MCP server — notes behind `scripts/xcode-catalog-sync.py`
+# String Catalog sync — notes behind `scripts/xcode-catalog-sync.py`
 
-<!-- FIELD: trial-and-error knowledge measured on Xcode 27.0 (2026-10-30). Not in Apple's docs.
+<!-- FIELD: trial-and-error knowledge — the Xcode MCP notes measured on Xcode 27.0 (2026-10-30),
+     the command-line notes on Xcode 27.2 (2026-11-29). Not in Apple's docs.
      Retire a line only when a citation shows the mechanism changed — see stubs/swift/PROVENANCE.md. -->
 
 Read only when changing the script or debugging a `CATALOG: unavailable` result.
 
-## What the server is
+## Command-line sync — the default path (DD-86)
+
+1. **The merge is `xcrun xcstringstool sync <catalog> --stringsdata <files…>`**, fed from a
+   plain `xcodebuild build`. On a SwiftUI project's branch with 15 added keys, 1 removed and
+   1 comment change, the result was byte-identical to Xcode's own sync, key order included. On
+   a clean tree it leaves the catalog byte-identical, so "in sync" is a real answer.
+2. **Clean DerivedData every run.** A reused one keeps the `.stringsdata` of deleted sources,
+   which keeps their keys alive. A generic simulator destination needs no booted device.
+3. **One copy per `.stringsdata`.** A universal simulator build writes each file once per
+   architecture; feeding both gave the same output. Dedupe by name, preferring `arm64` — one
+   (empty) file existed for `x86_64` only. Including `GeneratedStringSymbols_*` changed nothing.
+4. **Never pass `InfoPlist.xcstrings` to `xcstringstool sync`.** No `.stringsdata` carries the
+   Info.plist keys, so sync deleted every key in it. That catalog follows the built Info.plist
+   and is updated only by an Xcode IDE build — the one case that falls back to Xcode.
+5. **Removed keys:** untranslated → deleted; translated → kept with `extractionState: stale`;
+   restored to code → stale mark cleared. `extractionState: manual` keys are kept. Matches
+   Xcode for untranslated keys (measured); Xcode's own output for a translated removed key was
+   not observed (it needs the approval prompt).
+6. **`--skip-marking-strings-stale` is not used.** With it, a removed untranslated key stays
+   (Xcode deletes it — the next IDE build would produce the surprise diff) and a removed
+   translated key is not flagged stale, hiding the signal SYNC reviews.
+
+## Xcode MCP server — the fallback path
 
 - Xcode 26.3+ ships an MCP server, started with `xcrun mcpbridge`. It speaks JSON-RPC 2.0 over
   stdio (protocol `2025-06-18`). It needs **Xcode running** with MCP enabled in
@@ -14,7 +37,7 @@ Read only when changing the script or debugging a `CATALOG: unavailable` result.
   (path to **this checkout's** `.xcodeproj`/`.xcworkspace`) → `BuildProject` (repeat) →
   `XcodeCloseWorkspace` if the driver opened it (`XcodeListWorkspaces` first, to know).
 
-## Footguns, each found the hard way
+## Xcode MCP footguns, each found the hard way
 
 1. **Approval gate.** Every tool except `XcodeOpenWorkspace` / `XcodeNewProject` fails with
    "This agent isn't approved" until a project has been opened by that agent. Opening is what
@@ -42,17 +65,6 @@ Read only when changing the script or debugging a `CATALOG: unavailable` result.
 `buildResult` (string), `elapsedTime` (seconds), `errors[]` with `classification`
 (`error` / `warning`), `filePath`, `lineNumber`, `message`. Only `classification == "error"`
 fails the sync (exit 2: "build failed — catalog not trusted").
-
-## Fallback without MCP — documented, not shipped
-
-Prior art from other projects: `xcrun xcstringstool sync <catalog> --stringsdata <files…>`,
-fed from `DerivedData/**/*.stringsdata`, with a `--check` mode in CI. Known pitfalls: skip
-`GeneratedStringSymbols_*.stringsdata`; filter stale `.stringsdata` from targets no longer
-built. It is **not** wired in because (a) it is unverified here, and (b) two writers for one
-file is itself a drift mechanism — if `xcstringstool`'s output differs from Xcode's by so much
-as key order, the IDE build on the next machine produces the surprise diff again. Revisit only
-if a CI machine without Xcode must gate on the catalog; then prove byte-identity against an IDE
-build first.
 
 ## Other mcpbridge tools seen (untested — do not build on yet)
 

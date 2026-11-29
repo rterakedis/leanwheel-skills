@@ -1038,6 +1038,8 @@ defensive branches, or CI plumbing); the patch is the test, registered via evals
 
 ### DD-81 — The String Catalog follows the code only through an Xcode IDE build; the gate is a script that can say "could not run"
 
+> **Superseded in part by DD-86:** the sync now runs from the command line (`xcstringstool sync`); Xcode via MCP is only the Info.plist fallback. The gate contract, CHECK/SYNC split and exit-2-is-blocked rule stand.
+
 **Context.** On a SwiftUI project, `xcodebuild` extracts strings (`.stringsdata`) but never
 merges them into the `.xcstrings` catalog — only a build inside the Xcode app does. Agents only
 run `xcodebuild`, so a new key or an edited translator comment passed every gate and merged with
@@ -1266,6 +1268,8 @@ stories in one PR" was considered and not adopted; it needs a trial first. `quic
 `dev-single-goal`, `e2e-tests` and `design-verify` are untouched: each runs once, outside the
 flywheel.
 
+---
+
 ### DD-85 — Gate scripts must fail loudly: a filter that ran nothing, a wrong route, a shared simulator, a pipe that read a hit as a miss
 
 **Context.** An iOS app ran two parallel story streams, each in its own worktree, on one
@@ -1320,3 +1324,70 @@ quadratic on large payloads with many spaces (a 300 KB spacey write took over 20
 
 **Tests.** `scripts/test/sim-fixes.sh` (PATH shims, no Simulator), `evals-runner.sh` (extended),
 `sabotage-emptydir.sh`, `hook-pipefail.sh`; each fails against the previous scripts.
+
+---
+
+### DD-86 — The String Catalog sync runs from the command line; Xcode is the fallback for Info.plist strings only
+
+**Context.** DD-81 drove Xcode through its MCP server (`xcrun mcpbridge`) because it held that
+only an IDE build merges extracted strings into a catalog. In use on a SwiftUI project with a
+String Catalog, that path stalled every unattended run: Xcode asks the operator to approve each
+new MCP connection and offers no permanent allow, an agent may never answer the prompt, so the
+gate ended at `CATALOG: unavailable` and merges waited on a human. DD-81 had rejected
+`xcrun xcstringstool sync` as unverified and as a second writer that might disagree with the
+IDE. Both objections were measurable, and were measured.
+
+**Evidence (Xcode 27.2).**
+- On a branch with 15 added keys, 1 removed and 1 comment change, a plain `xcodebuild build`
+  followed by `xcstringstool sync Localizable.xcstrings --stringsdata <every .stringsdata of one
+  architecture>` produced a file **byte-identical** to Xcode's own sync — key order included.
+  The second-writer objection does not hold where it was tested.
+- On a scratch copy of the same project: a clean tree is left byte-identical; a comment-only
+  edit changes just that key's `comment`; a key removed from code with no translation is
+  deleted; one with a translation is kept, its translation intact, and marked
+  `extractionState: stale`; restoring the call site clears the mark; a `manual` key survives.
+  Feeding both architectures, or dropping `GeneratedStringSymbols_*`, changed nothing.
+- `xcstringstool sync` **deleted every key** of `InfoPlist.xcstrings`: no `.stringsdata` carries
+  Info.plist strings. That catalog follows the built Info.plist and only the IDE updates it.
+- Not observed: Xcode's own output for a removed key that has a translation (the project is
+  English-only and Xcode's path needs the approval prompt). The stale marking above is the
+  command-line behaviour; that the IDE does the same is what Apple describes (WWDC23,
+  "Discover String Catalogs"), not a measurement here.
+
+**Decision.**
+- `scripts/xcode-catalog-sync.py` defaults to the command line: a clean `xcodebuild build`
+  (generic simulator destination, so no booted device; a throwaway DerivedData, because a reused
+  one keeps the `.stringsdata` of deleted sources alive), then `xcstringstool sync` over every
+  catalog except `InfoPlist.xcstrings`, fed one copy of each `.stringsdata` (arm64 preferred).
+- The Xcode MCP path is kept as the fallback, taken only when a built Info.plist string (a
+  `*UsageDescription`, or a key the catalog already extracted) differs from
+  `InfoPlist.xcstrings` — and the output says so before it runs. `--xcode` forces it.
+- `--check` now never modifies the tree (the command-line path syncs copies; the Xcode path
+  restores the original bytes). SYNC runs the script without `--check` to write the catalog.
+  A gate that dirtied the tree was a side effect no caller relied on.
+- `--skip-marking-strings-stale` is not used. With it, a removed untranslated key would stay
+  where Xcode deletes it — the next IDE build would produce the surprise diff DD-81 exists to
+  prevent — and a removed translated key would not be flagged, hiding the one signal SYNC is
+  asked to review (`now stale`).
+- Unchanged: the `CATALOG:` status line, exit 0/1/2 and "exit 2 is blocked" (DD-80), CHECK/SYNC
+  ownership, and who runs CHECK (DD-84). Callers parse only the last line, so none needed a
+  change of logic.
+
+**Rejected.** Detecting an Info.plist change from `git diff` against a base: the base differs
+per caller (story branch, merged tree, standalone review). Comparing the built Info.plist with
+the catalog needs no base and answers the real question — is the catalog behind. Syncing
+`InfoPlist.xcstrings` by hand from the built plist: a third writer, unmeasured against the IDE.
+
+**Proof.** `scripts/test/catalog-sync.sh` (PATH-shimmed `xcodebuild` / `xcrun` / `pgrep`, 27
+checks): the default path calls `xcstringstool sync` and never `mcpbridge`, never hands it
+`InfoPlist.xcstrings`, and reads one architecture; an Info.plist usage-string change routes to
+Xcode and says so; `--check` reports drift with the working file byte-identical and nothing
+committed; a failed build is exit 2. Run against the pre-change script it fails 16 of 27. On
+the scratch project the real script gave `in-sync` on a clean tree; `drift` naming the deleted
+key (`-`), the translated one (`~ … (now stale …)`) and the comment edit (`~`) with the tree
+untouched; `in-sync` after the write and commit; and the fallback message when a usage string
+was edited.
+
+**Not done.** A catalog for a custom table is synced like `Localizable` but was not tested. A
+macOS-only target must pass `--destination 'generic/platform=macOS'`. The guardrails block
+tripwire was reworded (it said only an IDE build merges strings), so the Swift block is `v5`.
