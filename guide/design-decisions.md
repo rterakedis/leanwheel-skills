@@ -1322,5 +1322,12 @@ branch, or a person at the simulator. Each fix has one home; other files point a
 trimming conduct prose, and the baseline ratcheted down 4 bytes.
 
 **Not done.** `scripts/gh-track.sh sync` takes a caller's glob and is unchanged; the boundary's
-4b reconcile runs before the move. `upgrade-project` does not add the AGENTS.md row to an
-existing project — it does not manage AGENTS.md at all.
+4b reconcile runs before the move.
+
+**Upgrade carries both to existing projects** — the ones that need them. `/upgrade-project`
+adds any `agents-template.md` Docs Structure row whose path is absent from `AGENTS.md`
+(keyed by path, inserted verbatim, nothing else touched; no table → reported). A general
+path check, not a one-off for `completed/`: same wording, and the next template row needs no
+new rule. It reports retro'd epics whose files are still in `docs/epics/` with the
+MOVE-COMPLETED command, but never runs it — moving and relinking epic files is planning
+content, and MOVE-COMPLETED already runs directly for epics closed before it existed.
