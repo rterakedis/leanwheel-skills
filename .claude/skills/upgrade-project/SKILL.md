@@ -55,8 +55,8 @@ Check these:
 | Swift stubs | each `docs/setup/swift/*.md` vs `{skills_path}/.../stubs/swift/*.md` (only if `is_apple`) |
 | Web stubs | each `docs/setup/web/*.md` vs stubs (only if `is_web`) |
 | Simplicity doctrine | `docs/setup/simplicity.md` present, and CLAUDE.md references it (all projects — not gated). A legacy inlined `## Simplicity & Anti-Over-Engineering` block in CLAUDE.md counts as missing — see **Missing stubs** below |
-| Swift guardrails block | `## Swift/SwiftUI Guardrails` in CLAUDE.md (only if `is_apple`), **and** the block carries the current `<!-- leanwheel:guardrails swift vN -->` marker. A block with an older `vN`, or with no marker at all, is a **stale inlined copy** — see *Re-syncing the guardrails block* below |
-| Web guardrails block | `## Web Guardrails` in CLAUDE.md (only if `is_web`) |
+| Swift guardrails block | `## Swift/SwiftUI Guardrails` in CLAUDE.md — root or nested (*Re-syncing the guardrails block* → where it lives) (only if `is_apple`), **and** the block carries the current `<!-- leanwheel:guardrails swift vN -->` marker. A block with an older `vN`, or with no marker at all, is a **stale inlined copy** — see *Re-syncing the guardrails block* below |
+| Web guardrails block | `## Web Guardrails` in CLAUDE.md — root or nested, as for Swift (only if `is_web`) |
 | Commit script | `scripts/commit-push.sh` present + executable; `## Git Workflow` in CLAUDE.md **carrying the current `<!-- leanwheel:git-workflow vN -->` marker** — an older `vN` or no marker is stale; see *Re-syncing the git-workflow block* |
 | Tracking script | `scripts/gh-track.sh` present + executable |
 | Sabotage script | `scripts/sabotage.sh` present + executable |
@@ -178,6 +178,7 @@ In dependency order, applying only ADD and REFRESH items:
    They are a pointer to `docs/setup/{swift,web}/` plus tripwires — never an inlined copy of a
    reference file, which drifts from the file it was copied from and is paid for on every turn.
 
+   - **Where it lives.** A project may move a block into a nested `CLAUDE.md` (e.g. `website/CLAUDE.md`) to keep the root inside its line budget (DD-87). Find it by marker before deciding it is missing: `git ls-files '*CLAUDE.md' | xargs grep -l 'leanwheel:guardrails {surface}'`. Re-sync it in the file that holds it; never add a second copy to the root.
    - **Marker present and `vN` matches the stub** → nothing to do.
    - **Marker present with an older `vN`** → replace everything between the markers with the
      current stub's block. This is the one case where existing CLAUDE.md prose is rewritten, and

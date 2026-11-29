@@ -82,6 +82,10 @@ Input: a story file path (and its `{epic}.{story}`).
    needle so it can only match the intended target: a generic summary line
    (`output-contains:"Test run with"`) matches whichever target printed first and
    passes while the target you care about is red.
+2c. **Assert membership or count, not position**, in any list a later story can add to
+   (release-guard lists, route tables, registries): "contains X", "N entries", never
+   "X is first/last" — the next merge that adds a row breaks a positional case (DD-87).
+   Assert order only when the order is the behaviour under test.
 3. Only when an AC is **inherently non-deterministic** (LLM output quality, "reads
    naturally", visual judgment not covered by design-verify) add a `type: judge`
    case — and note in your report that it carries per-run token cost.

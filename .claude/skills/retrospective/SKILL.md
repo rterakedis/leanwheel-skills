@@ -13,7 +13,7 @@ description: Runs an epic retrospective that writes docs/epics/epic-N-retro-{dat
 
 1. Detect epic: user specifies (e.g. "retro for epic 2") or infer from most recent `Status: done` stories in `docs/epics/`. Ask if ambiguous.
 2. Read `docs/epics/{epic_num}-*.md` with `Status: done` or `review`. Summarize shipped.
-3. Read CLAUDE.md and the previous epic's retro doc (avoid duplication; check prior conventions held).
+3. Read CLAUDE.md and the previous epic's retro doc, `docs/epics/{,completed/}epic-{N-1}-retro-*.md` (avoid duplication; check prior conventions held).
 4. Present summary, then ask seven questions.
 
 ## Seven Questions
@@ -47,7 +47,7 @@ Carry the harvest's `{p} plan-defects` count into the retro: each one is a human
 
 ### Pass 1 — Catch unlogged deferred items
 
-Scan all story files for the epic just completed (`docs/epics/epic-{N}-*.md`) for any `[Defer]` checkbox entries (checked or unchecked). Compare against `docs/deferred-items.md`.
+Scan all story files for the epic just completed (`docs/epics/{N}-*.md`) for any `[Defer]` checkbox entries (checked or unchecked). Compare against `docs/deferred-items.md`.
 
 For each `[Defer]` item found in a story file that has **no matching D-ID** in `docs/deferred-items.md`: call **LOG-AND-SCHEDULE** from `skills/deferred/SKILL.md` immediately. Do not leave unlogged deferred items after the retro.
 
@@ -181,6 +181,6 @@ End the retro with a `## Next Epic Readiness` section:
 1. Write to `docs/epics/epic-{epic_num}-retro-{date}.md`: summary, metrics, what went well, blockers, patterns, conventions-held audit, process changes, CLAUDE.md additions, security findings (mandatory), deferred items status, action items (checked off), next epic readiness.
 2. Update CLAUDE.md with new/revised conventions (Q7), placing each at its tier per `claude-template.md`. Keep it inside the line budget stated there — over budget means demote (T2→T1) or move (T3→nested `CLAUDE.md`), never append.
 3. Edit `docs/deferred-items.md` for any reassignments or newly logged items from the Deferred Item Status Check (mandatory — same turn). Every unresolved item must point to an open, not-started story.
-4. Stamp completion so `/next` can route deterministically: append `<!-- retro: epic {epic_num} — {date} -->` directly below the H1 of `docs/epics.md` (one line per epic; skip if already present).
+4. Stamp completion so `/next` can route deterministically: append `<!-- retro: epic {epic_num} — {date} -->` directly below the H1 of `docs/epics.md` (one line per epic; skip if already present). Then run **MOVE-COMPLETED** from `skills/epic-archive/SKILL.md` for this epic — its files move to `docs/epics/completed/` with links rewritten (DD-87).
 5. Report: "Retrospective complete. CLAUDE.md updated. Next: `/epic-flywheel {N+1}` in a fresh session (or `/next` to confirm)."
 6. **Release boundary (offer only).** If this retro closed the *last* epic — every epic in `docs/epics.md` carries a `retro:` stamp, no story is `ready-for-dev`/`in-progress`/`review`, and no story lacks a file — additionally offer `/epic-archive cut-release {version}` to archive the shipped release and seed the next phase. Requires an explicit user go-ahead; never run it automatically. If any epic remains open, say nothing — item 5 stands as-is.

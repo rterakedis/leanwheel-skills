@@ -40,7 +40,7 @@ Playwright for web UI, pytest for Python, vitest+supertest for Node APIs) and
 Three input modes; ask which (or infer from how the skill was invoked):
 
 1. **Named feature** — user said "tests for {feature}"; scope to it.
-2. **Test-plan conversion** — read `docs/epics/epic-{N}-test-plan.md` and list
+2. **Test-plan conversion** — read `docs/epics/{,completed/}epic-{N}-test-plan.md` and list
    the *simulator/local-runnable* scenarios not yet automated. This is the
    highest-value mode: each converted scenario permanently shrinks the manual
    test pass.

@@ -33,7 +33,7 @@ Commands come from the project CLAUDE.md `## Quiet commands` (named entries: ful
 1. **Get onto the merged tree.** `git fetch`, then merge the main branch into the story's branch (in the story's worktree if it has one).
    - Already contains main (`git rev-list --count HEAD..origin/{main}` is 0) → nothing to merge.
    - Uncommitted work and commits are not authorized for this run → pause and ask the user to commit; the cycle cannot prove a tree that does not exist yet.
-   - Conflict in a **pinned count** or generated file → never resolve it by hand; take either side and regenerate (see *Pinned counts*). Conflict in a String Catalog → take either side; step 6 regenerates it. Any other conflict is real work: spawn `lw-story-developer` with the conflict list.
+   - Conflict in a **pinned count** or generated file → never resolve it by hand; take either side and regenerate (see *Pinned counts*). Conflict in a String Catalog → take either side; step 6 regenerates it. Conflict in `docs/deferred-items.md` → keep both sides' rows (numbered after the merge, deferred → NUMBER). Any other conflict is real work: spawn `lw-story-developer` with the conflict list.
 2. **Full plan, clean, unfiltered.** The project's full-plan command from a clean build. Score the log with the project's log scorer if it has one (`docs/setup/swift/simulator.md` → *A green-looking log is not a green run*): only its green token counts. No scorer → every expected test target reported an executed count, and no failure line.
 3. **Device / layout matrix, sized by need.** Read `FINAL CYCLE NEEDS: matrix=` (the higher of the developer's and reviewer's values):
    - `full` — the story touches layout, navigation, or the root view → every cell.

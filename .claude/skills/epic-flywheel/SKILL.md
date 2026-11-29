@@ -138,7 +138,7 @@ Per story-flywheel → Phase 3 (not duplicated here): **always** spawn `lw-story
 
 ### Step 3b — Final Cycle (Swift projects) → commit
 Per story-flywheel → Phase 3b: read [`final-cycle.md`](../story-flywheel/final-cycle.md) and run the story's **one** full verification cycle on its tree merged with main, with `FINAL CYCLE NEEDS` = the higher of the developer's and reviewer's values.
-- It runs before the story's issue is closed and before any PR or merge the project's flow makes for this story — nothing merges without it.
+- It runs before the story's issue is closed and before any PR or merge the project's flow makes for this story — nothing merges without it. Once that merge lands, run deferred → **NUMBER** on main.
 - Green → **commit** anything it produced (merge commit, catalog sync, pin-reset output): `story {epic}.{story}: final cycle`.
 - Red or blocked → the story is not closed; follow final-cycle.md → *On red*, or pause on an environment fault.
 - Not a Swift project → skip.
@@ -165,7 +165,7 @@ Read [boundary-gate.md](boundary-gate.md) now for the procedure of gates 1–4c 
    - **4c. Architecture promotion** — `lw-docs-sync` op `PROMOTE` (DD-58).
 
 ### 5. Rolled-up, deduplicated, **subtracted** Test Plan (the manual pass)
-Read [test-plan-rollup.md](test-plan-rollup.md) and follow it. It turns the scratch list `docs/epics/.epic-{N}-test-plans.md` into `docs/epics/epic-{N}-test-plan.md` — every section-A flow carries `Automated — do not re-test:` and a full-flag setup command — appends section B to `docs/testing/physical-device-backlog.md`, and deletes the scratch file.
+Read [test-plan-rollup.md](test-plan-rollup.md) and follow it. It turns the scratch list `docs/epics/.epic-{N}-test-plans.md` into `docs/epics/epic-{N}-test-plan.md` — every section-A flow carries `Automated — do not re-test:` and a full-flag setup command — appends section B (the owner's device-only steps) to `docs/testing/physical-device-backlog.md`, has the agent work section A, and deletes the scratch file.
 
 ### 5b. Squash-merge to main — Apple / manual-test epics (conditional)
 **Only when the manual test pass needs a build the user drives** (`apple_project = true`, or any epic whose test plan must be built/run outside the agent). Skip for web/library epics where the agent runs the tests itself. When it applies, read [squash-merge.md](squash-merge.md) — it merges only if the project's `CLAUDE.md` prescribes merge-at-boundary.
