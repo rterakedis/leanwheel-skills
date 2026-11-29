@@ -46,3 +46,9 @@ type: command
 enabled: true
 run: echo 'xcodebuild -only-testing:AppTests/NoSuchType build-for-testing'; echo 'Executed 0 tests, with 0 failures'
 expect: exit-0
+
+### EVAL 9.1-9 — filtered case that prints no run line at all (a filter that matched nothing)
+type: command
+enabled: true
+run: echo 'xcodebuild -only-testing:AppTests/NoSuchType'; echo '** TEST SUCCEEDED **'
+expect: output-contains:"TEST SUCCEEDED"

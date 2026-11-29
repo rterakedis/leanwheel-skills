@@ -63,7 +63,7 @@ Check these:
 | Ledger script | `scripts/ledger.sh` present + executable |
 | Evals runner | `scripts/evals.sh` present + executable (ADD on any project with `docs/evals/` — before it shipped, RUN parsed the eval files in-context) |
 | Simulator harness | `scripts/sim.sh` present + executable, and `docs/setup/swift/simulator.md` present (only if `is_apple`); on CONFLICT also report **capability skew** (below) |
-| Catalog sync | `scripts/xcode-catalog-sync.py` present + executable (only if `is_apple`); the Swift guardrails block is at least `v4` (carries the String Catalog tripwire); `docs/setup/swift/xcode-footguns.md` contains `leaves the String Catalog stale`. See *Replacing a hand-rolled catalog sync* below |
+| Catalog sync | `scripts/xcode-catalog-sync.py` present + executable and containing `--destination` (the command-line sync; an older copy lacks it: CONFLICT, REFRESH if untouched) (only if `is_apple`); the Swift guardrails block is at least `v4` (carries the String Catalog tripwire); `docs/setup/swift/xcode-footguns.md` contains `leaves the String Catalog stale`. See *Replacing a hand-rolled catalog sync* below |
 | Docs structure | `## Docs Structure`, `## Task Tracking Emoji` in CLAUDE.md |
 | AGENTS.md rows | each row of `setup/agents-template.md`'s `## Docs Structure` table whose path (first cell) is absent from `AGENTS.md` → ADD; see *Adding AGENTS.md rows* |
 
@@ -129,7 +129,7 @@ so the local copies are duplicates, not customizations:
 - `scripts/xcode-catalog-sync.py` failing the provenance test **but** containing a hard-coded
   `CATALOG = "` or `PROJECT = "` constant → **REFRESH** (the pre-leanwheel ancestor; replace it).
   Any other non-matching copy → CONFLICT, with the usual skew report (`--check`, `--keep-open`,
-  `--project`, `--catalog`, `--timeout`).
+  `--project`, `--catalog`, `--timeout`; the new `--xcode`, `--scheme`, `--destination` are absent from an old copy).
 - `.claude/skills/sync-string-catalog/` present in the project → **DUPLICATE**: it shadows the
   plugin skill. Offer to delete the directory (the one deletion this skill proposes, on
   confirmation only — it is a copy of a shipped asset, not project content).

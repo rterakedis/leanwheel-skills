@@ -32,7 +32,8 @@ else
 fi
 
 [ -z "${file}" ] && exit 0
-[ -z "${added// }" ] && exit 0
+# Nothing but whitespace -> nothing to scan. A regex test, not ${added// } (quadratic on big payloads).
+[[ $added =~ [^[:space:]] ]] || exit 0
 
 # Swift source only; test code and generated previews are not user-facing surface.
 case "$file" in
@@ -46,10 +47,10 @@ esac
 # Interactive elements and tappable rows — the things a flow needs to address.
 INTERACTIVE='Button\(|Button\{|TextField\(|SecureField\(|TextEditor\(|Toggle\(|Picker\(|DatePicker\(|Stepper\(|Slider\(|Menu\(|Link\(|NavigationLink\(|\.onTapGesture|\.swipeActions|ColorPicker\(|Dropdown\('
 
-printf '%s' "$added" | grep -Eq "$INTERACTIVE" || exit 0
+grep -Eq "$INTERACTIVE" <<<"${added:-}" || exit 0
 
 # An identifier anywhere in the added chunk is good enough for an advisory check.
-if printf '%s' "$added" | grep -q '\.accessibilityIdentifier'; then
+if grep -q '\.accessibilityIdentifier' <<<"${added:-}"; then
   exit 0
 fi
 
