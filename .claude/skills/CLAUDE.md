@@ -25,7 +25,7 @@ only when you need the why. Repo-wide rules live in the root [CLAUDE.md](../../C
   `evals/` and every consumer listed in the table below. Changing `scripts/evals.sh` → run
   `bash scripts/test/evals-runner.sh`; changing `render-checklist.sh` or its template → run
   `bash scripts/test/checklist-render.sh`; changing `preflight-scan.sh` or `preflight-facts.tsv` → run
-  `bash scripts/test/preflight-scan.sh`. `scripts/test/` holds this repo's own gates and is never
+  `bash scripts/test/preflight-scan.sh`; changing `sim.sh` → `bash scripts/test/sim-fixes.sh`; `sabotage.sh` → `bash scripts/test/sabotage-emptydir.sh`; the `guard-*.sh` hooks → `bash scripts/test/hook-pipefail.sh` (DD-85). `scripts/test/` holds this repo's own gates and is never
   scaffolded into projects.
 
 ## Upstream Sync Workflow
