@@ -18,6 +18,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 RUNNER="$HERE/../evals.sh"
 FIX="$HERE/fixtures/evals-runner"
 PASS=0; FAIL=0
+TMPD="$(mktemp -d)"; trap 'rm -rf "$TMPD"' EXIT
 
 check() {  # check <description> <command...> — passes when the command exits 0
   local desc="$1"; shift
@@ -65,7 +66,7 @@ check "scope: --quiet suppresses PASS lines"        lacks "$OUT" "PASS"
 # ---- negative: every failure mode fails, each named, each for its own reason --------
 run_in "$FIX/neg"
 check "neg: exits 1"                                eq "$CODE" 1
-check "neg: 0 of 8 pass"                            has "$OUT" "RUN all: 0/8 command pass"
+check "neg: 0 of 9 pass"                            has "$OUT" "RUN all: 0/9 command pass"
 check "neg: red exit code"          has "$OUT" "FAIL 9.1-1 — exit 1, expected 0"
 check "neg: absent needle"          has "$OUT" "FAIL 9.1-2 — output does not contain"
 check "neg: empty output never passes vacuously" \
@@ -78,6 +79,30 @@ check "neg: escaped-quote needle still discriminates" \
   has "$OUT" "FAIL 9.1-7 — output does not contain"
 check "neg: -only-testing: matching nothing never passes vacuously" \
   has "$OUT" "FAIL 9.1-8 — 0 tests executed — gate cannot discriminate"
+
+# DD-85: a filter that matched nothing can print no run line at all, and `TEST SUCCEEDED`
+# alone is not proof a test ran. The case's own expect: is satisfied; the run-line guard fails it.
+check "neg: -only-testing: with no run line never passes (DD-85)" \
+  has "$OUT" "FAIL 9.1-9 — no test run line with a non-zero count"
+
+# ---- the simulator in use is printed first (DD-85) ----------------------------------
+run_in "$FIX/green" --quiet
+check "device: default run says it uses the project default" \
+  eq "$(printf '%s\n' "$OUT" | head -1)" "evals: simulator device: project default (.leanwheel/sim.json devices.iphone; set SIM_DEVICE_IPHONE or --device to choose)"
+OUT="$(cd "$FIX/green" && SIM_DEVICE_IPHONE=Stream-B-iPhone bash "$RUNNER" --quiet 2>&1)"
+check "device: SIM_DEVICE_IPHONE is named on the first line" \
+  eq "$(printf '%s\n' "$OUT" | head -1)" "evals: simulator device: Stream-B-iPhone (SIM_DEVICE_IPHONE)"
+OUT="$(cd "$FIX/green" && SIM_DEVICE_IPHONE=Stream-B-iPhone bash "$RUNNER" --device Stream-C-iPhone --quiet 2>&1)"
+check "device: --device wins over the environment" \
+  eq "$(printf '%s\n' "$OUT" | head -1)" "evals: simulator device: Stream-C-iPhone (--device)"
+# The exported device must reach the cases' commands (sim.sh reads it from the environment).
+mkdir -p "$TMPD/docs/evals"
+printf '### EVAL 1.1-1 — sees the device\ntype: command\nenabled: true\nrun: echo "device=$SIM_DEVICE_IPHONE"\nexpect: output-contains:"device=Stream-C-iPhone"\n' > "$TMPD/docs/evals/epic-1.md"
+run_in "$TMPD" --device Stream-C-iPhone --quiet
+check "device: --device is exported to the case's command" \
+  last_is "$OUT" "RUN all: 1/1 command pass, 0 judge skipped. Regressions: none"
+OUT="$(cd "$FIX/green" && bash "$RUNNER" --list 2>&1)"
+check "device: --list stays a pure listing (no device line)" lacks "$OUT" "simulator device"
 
 # ---- usage errors ------------------------------------------------------------------
 run_in "$FIX/empty"

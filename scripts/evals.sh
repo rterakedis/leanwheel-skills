@@ -14,7 +14,7 @@
 #
 # Usage:
 #   scripts/evals.sh [--epic <n>] [--file <path>]... [--dir <path>] [--case <id>]
-#                    [--list] [--quiet]
+#                    [--list] [--quiet] [--device <simulator name>]
 #
 #   --epic <n>     scope to docs/evals/epic-<n>.md (repeatable)
 #   --file <path>  scope to an explicit eval file (repeatable; skips discovery)
@@ -22,6 +22,10 @@
 #   --case <id>    run only cases whose id matches this prefix (e.g. 3.2 or 3.2-1)
 #   --list         collect and print the cases, run nothing (parser dry-run)
 #   --quiet        suppress per-case PASS lines; failures and the summary still print
+#   --device <n>   run the cases on simulator <n>: exported as SIM_DEVICE_IPHONE, which
+#                  sim.sh honours. Without it, an already-exported SIM_DEVICE_IPHONE is used,
+#                  else the project's sim.json default. The device in use is printed first,
+#                  so a second stream can see it is not driving the first stream's (DD-85).
 #
 # Assertions (`expect:`):
 #   exit-0                      command must exit 0
@@ -30,6 +34,9 @@
 #
 # Empty output fails a contains/matches case even on exit 0 — a gate that enumerates
 # must assert it enumerated, and a walk that printed nothing cannot discriminate.
+# A case whose command has an `-only-testing:` filter must also show a test run with a
+# non-zero count: a filter that matched nothing runs 0 tests, and may print no run line
+# at all, and must never read as a pass (DD-85).
 #
 # `type: judge` cases are counted and reported as skipped. Judging needs a model; that
 # stays in the evals skill, invoked with /evals --judge.
@@ -45,7 +52,7 @@
 set -uo pipefail
 
 DIR="docs/evals"
-EPICS=(); FILES=(); CASE_FILTER=""; LIST_ONLY=0; QUIET=0
+EPICS=(); FILES=(); CASE_FILTER=""; LIST_ONLY=0; QUIET=0; DEVICE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -55,10 +62,24 @@ while [ $# -gt 0 ]; do
     --case)  CASE_FILTER="$2"; shift 2;;
     --list)  LIST_ONLY=1; shift;;
     --quiet) QUIET=1; shift;;
+    --device) [ $# -ge 2 ] || { echo "--device needs a simulator name" >&2; exit 2; }
+              DEVICE="$2"; shift 2;;
     -h|--help) sed -n '2,45p' "$0"; exit 0;;
     *) echo "unknown arg: $1" >&2; exit 2;;
   esac
 done
+
+# ---- simulator in use ---------------------------------------------------------------
+# sim.sh reads SIM_DEVICE_IPHONE; cases that call it (or an xcodebuild wrapper that does)
+# inherit this environment. Printed before anything runs so the device is the first line.
+if [ -n "$DEVICE" ]; then export SIM_DEVICE_IPHONE="$DEVICE"; fi
+if [ "$LIST_ONLY" -eq 0 ]; then
+  if [ -n "${SIM_DEVICE_IPHONE:-}" ]; then
+    echo "evals: simulator device: $SIM_DEVICE_IPHONE ($([ -n "$DEVICE" ] && echo --device || echo SIM_DEVICE_IPHONE))"
+  else
+    echo "evals: simulator device: project default (.leanwheel/sim.json devices.iphone; set SIM_DEVICE_IPHONE or --device to choose)"
+  fi
+fi
 
 # ---- resolve scope -----------------------------------------------------------------
 if [ ${#FILES[@]} -eq 0 ]; then
@@ -139,6 +160,14 @@ check_expect() {
     *-only-testing:*)
       if grep -qE '(Executed 0 tests|Test run with 0 tests)' "$out"; then
         echo "0 tests executed — gate cannot discriminate"; return 1
+      fi
+      # The same hole, one step further: a filter naming a suite that no longer exists, or a
+      # Swift Testing function without its `()`, can print NO run line at all, and a command
+      # that greps its log down to `TEST SUCCEEDED` hides the 0. So the output must show a
+      # run that executed at least one test (Swift Testing or XCTest); a command that reduces
+      # its output to a summary must echo that line too.
+      if ! grep -qE '(Test run with [1-9][0-9]* tests?|Executed [1-9][0-9]* tests?,)' "$out"; then
+        echo "no test run line with a non-zero count in the output — the filter matched nothing, or the command hides the run line"; return 1
       fi;;
   esac
   case "$expect" in
