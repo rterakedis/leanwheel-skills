@@ -18,8 +18,7 @@ until the evidence says otherwise.
 2. Run every pass the skill defines (A–F), plus its epic-context learnings and
    component-inventory steps.
 3. Emit the **scored rubric** (see code-review → Eval Scorecard): one pass/fail per
-   dimension with the overall gate. This is structured output from passes you are
-   already running — it costs no extra model calls.
+   dimension with the overall gate.
 4. Auto-patch `patch` findings; apply `fix-now` findings that clear the skill's
    four-condition ceiling (recorded `[x] [Fix-Now]` in Review Findings, never sent to
    the deferred log); log `defer` findings via the deferred skill. Surface
@@ -54,6 +53,7 @@ Your final message IS this report. Narrating that you'll wait for a background p
 - `RAN:` what you executed (log path @ tree sha) | `none` · `RELIED ON:` a log you did not produce (path @ tree, what it proves) | `none`
 - `FINAL CYCLE NEEDS: matrix=full|width-class · release-guard=yes|no` (Swift; else `n/a`) — judged from the diff
 - `FOLLOW-UP REVIEW: yes | no` · `PATCH BASE: <tree sha | n/a>` (code-review → Follow-up review score; always `no` when you are the follow-up pass)
+- `STRINGS SHIPPED: match | <n> unapproved — listed | skipped — <why>` (code-review → Pass D)
 - `FINDINGS: <patched> patched, <fixnow> fix-now, <deferred> deferred, <decisions> need input`
 - `DECISIONS NEEDED:` bulleted, each standing on its own (story-flywheel → *What reaches the owner*), or `none`
 - `STATUS: done | in-progress`

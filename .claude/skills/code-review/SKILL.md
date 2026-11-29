@@ -73,6 +73,7 @@ Work each pass independently. Look for what's *missing* (absent behavior, unhand
 - Constraints in Dev Notes that were ignored
 - Files the story said would be touched that weren't (missing implementation)
 - Invariants left `[ ]` UNVERIFIED in `### Invariant Verification` — each is a finding
+- **Strings shipped vs approved:** the story has a `### New Strings` section → read [new-strings.md](new-strings.md). No section (written before it existed) → skip, no finding.
 
 **Pass E: Design Compliance** (only if the diff touches user-visible UI and `docs/ux/DESIGN.md` or a `### Design Contract` exists) — read [design-pass.md](design-pass.md) and apply every check (tokens, states, platform, automation contract, dark patterns).
 
@@ -162,6 +163,8 @@ The `simplicity` dimension scores Pass F (it's just reporting a pass already run
 - A follow-up pass never scores a further follow-up.
 
 **Verification record (required report fields, all stacks; shapes per dev-story → Verification record):** `RAN:` what you executed this session (log path @ tree), `RELIED ON:` any log you did not produce (path @ tree, what it proves) or `none`, and on Swift `FINAL CYCLE NEEDS:`. Write them beside the rubric line.
+
+**Strings shipped (required report field, all stacks):** `STRINGS SHIPPED: match | {n} unapproved — "{text}" {file:line}; … | skipped — no story | skipped — no ### New Strings section`, beside the rubric line. Each unapproved string is a `[Decision]` finding, so it also reaches the owner as a decision (new-strings.md).
 
 **Verify-green gate rule:** GATE PASS additionally requires that Verify green actually ran green this session (or was legitimately skipped: no code changed, or no toolchain — state which). On Swift, a log proven per verify-scope.md §1 and named in `RELIED ON` counts as ran; an unproven log does not. A red or blocked verify caps the outcome at Status `in-progress` — there is no qualified PASS ("PASS pending verify") in any report field or ledger line; `scripts/ledger.sh` refuses one mechanically.
 

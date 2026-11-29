@@ -92,7 +92,7 @@ Wait for the subagent's report, then act on its structured fields:
 - Inline execution is legal only in the documented fallback when subagents are unavailable.
 
 **A report missing its required fields is a non-return.**
-- Each subagent owes a fixed set of report fields — `STORY FILE`/`EPIC CONTEXT`/`NEW STRINGS` for the creator, `STATUS`/`BUILD & TEST` for the developer, the `RUBRIC` line and `STATUS` for the reviewer, and `RAN`/`RELIED ON` for both (see each agent def's "Report back").
+- Each subagent owes a fixed set of report fields — `STORY FILE`/`EPIC CONTEXT`/`NEW STRINGS` for the creator, `STATUS`/`BUILD & TEST` for the developer, `RUBRIC`/`STRINGS SHIPPED`/`STATUS` for the reviewer, and `RAN`/`RELIED ON` for both (see each agent def's "Report back").
 - If a subagent's final message is missing any of these — including a message that only narrates what it's about to do next, e.g. "I'll stop polling now and wait for the test suite to notify me" — the phase has **not** returned, no matter how long it ran.
 - Resume it with SendMessage rather than proceeding: ask it to finish and emit the missing fields.
 - Never advance to the next phase, the checkpoint, or a commit on a narration-only message standing in for a report.

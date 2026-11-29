@@ -1356,6 +1356,15 @@ only holds for that project's setup stays out.
    non-return), and a non-`none` value joins the Phase 1 pause as one batch. Strings had been
    approved one at a time as the build met them, each a round trip. An owner who says wording
    needs no sign-off skips the batch; the list stays in the story either way.
+   **Closed at review.** code-review → Pass D compares the strings the diff ships with that
+   list (branch file `new-strings.md`, read only when the section exists) and reports
+   `STRINGS SHIPPED: match | {n} unapproved — … | skipped — {why}`, a field the flywheel
+   requires of the reviewer. Each unapproved or reworded string is a `[Decision]` finding, so
+   it reaches the owner as a question. It is never patched or accepted silently, and a copy
+   change was already outside the fix-now ceiling. On Apple projects the list of shipped
+   strings is the String Catalog's added and changed keys, so no second extraction is made.
+   A story written before the section existed is skipped and the report says so. dev-story
+   needs no new line: `### New Strings` sits under Dev Notes, which the developer never edits.
 4. **Captures survive worktree removal** — general, in this form: a capture that a committed
    record cites must outlive the worktree. Home: design-verify → Step 4. `.leanwheel/` is
    ignored, so `sim.sh shots` captures live in the worktree that took them and are deleted
@@ -1393,10 +1402,14 @@ Deferred numbering at merge was DD-87.
 **Paid for in bytes.** story-flywheel's SKILL.md grew 358 bytes and stays under its 20 KB
 budget: the new block was paid for in part by cutting the activation banner, the "Moving to"
 announcement and a restatement of the deferred skill's SCHEDULE logic. `lw-story-developer`
-is untouched; `lw-story-reviewer` grew 72 bytes and stays under 4 KB.
+is untouched; `lw-story-reviewer` grew 72 bytes and stays under 4 KB. The review-side strings
+check cost `lw-story-reviewer` nothing net (its field line was paid for by cutting a
+restatement of code-review's scorecard note); code-review's SKILL.md grew 511 bytes, with the
+procedure in the 1.6 KB branch file.
 
 **Not done.** No eval drives a whole flywheel to assert silence between spawns — that needs a
 multi-spawn run; the shape and the classification are tested on the creator instead
 (`create-story-owner-questions`). design-verify's capture-keeping is untested (it needs a
-simulator or browser). code-review does not check that a string in the diff appears in
-`### New Strings`.
+simulator or browser). The review-side string check is tested on a Python fixture
+(`code-review-strings-shipped`, and the skip path in `code-review-independence`); the
+Apple path that reuses the catalog's key list has no eval, since it needs Xcode.
