@@ -46,10 +46,10 @@ esac
 # Interactive elements and tappable rows — the things a flow needs to address.
 INTERACTIVE='Button\(|Button\{|TextField\(|SecureField\(|TextEditor\(|Toggle\(|Picker\(|DatePicker\(|Stepper\(|Slider\(|Menu\(|Link\(|NavigationLink\(|\.onTapGesture|\.swipeActions|ColorPicker\(|Dropdown\('
 
-printf '%s' "$added" | grep -Eq "$INTERACTIVE" || exit 0
+grep -Eq "$INTERACTIVE" <<<"${added:-}" || exit 0
 
 # An identifier anywhere in the added chunk is good enough for an advisory check.
-if printf '%s' "$added" | grep -q '\.accessibilityIdentifier'; then
+if grep -q '\.accessibilityIdentifier' <<<"${added:-}"; then
   exit 0
 fi
 

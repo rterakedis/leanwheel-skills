@@ -1265,3 +1265,56 @@ user to commit, because it cannot prove a tree that does not exist yet. "Two sma
 stories in one PR" was considered and not adopted; it needs a trial first. `quick-dev`,
 `dev-single-goal`, `e2e-tests` and `design-verify` are untouched: each runs once, outside the
 flywheel.
+
+### DD-85 — Gate scripts must fail loudly: a filter that ran nothing, a wrong route, a shared simulator, a pipe that read a hit as a miss
+
+**Context.** An iOS app ran two parallel story streams, each in its own worktree, on one
+machine, with the repo's gate scripts. Five silent failures surfaced, each one a gate that
+printed success while proving nothing:
+
+1. A `-only-testing:` filter whose suite no longer existed printed no run line at all, and an
+   eval whose command reduced the log to `TEST SUCCEEDED` passed.
+2. The simulator was configurable only through the committed `sim.json`, so the second stream
+   silently drove the first stream's device.
+3. `sim.sh shots` and `dump` given a misspelled `--route` captured the app's root screen and
+   exited 0 — the wrong screenshot, filed as the right one.
+4. Every `flow` wrote the same `flow.log`, so a five-flow pass kept the last flow's log only.
+5. `sabotage.sh` moved an untracked fix file aside but left the now-empty folder behind; an
+   empty asset-style folder broke the build, so the RED run failed on a build error instead of
+   the named test.
+
+A sixth, in the project's release guard: `printf … | awk '… exit'` under `pipefail`. The reader
+exits at its first hit, the writer dies of SIGPIPE on a large `strings` output, the pipeline
+reports failure, and a real DEBUG-only string in the Release binary read as "not found" — the
+guard printed OK on a real leak.
+
+**Decision.**
+
+1. `evals.sh`: a case whose command carries `-only-testing:` must show a run line with a
+   non-zero count (Swift Testing or XCTest), in addition to the existing "0 tests" refusal.
+2. `evals.sh` takes `--device <name>` (exported as `SIM_DEVICE_IPHONE`) and prints the device in
+   use as its first line. `sim.sh` honours `SIM_DEVICE_IPHONE` / `SIM_DEVICE_IPAD` ahead of
+   `sim.json`, and prints `sim: device: <name> (<udid>)` for every resolution.
+3. `sim.sh launch`, `shots` and `dump` check `--route` against an optional `"routes"` list in
+   `sim.json` before any device is touched, and fail naming the known routes. No list means the
+   check cannot run: the run says so on stderr rather than passing quietly. (The project the
+   lesson came from read the names from its documented route table; a shared script cannot know
+   where a project keeps one, so the list lives in the file the script already owns.)
+4. `sim.sh flow <Name>` writes `flow-<name>.log`; there is no shared `flow.log`.
+5. `sabotage.sh` removes the folders its move-aside emptied (own parents only, deepest first,
+   `rmdir` so a folder holding anything survives); restore recreates them.
+6. Searches written as `printf … | grep -q` / `| awk '… exit'` under `pipefail` become
+   here-strings. The shipped hooks had the same defect — `guard-secrets.sh` blocks on a hit, so
+   a secret near the top of a large write passed — and are fixed, as is one dump-all search in
+   `preflight-scan.sh`. The rule is stated once, in `stubs/swift/xcode-footguns.md`, where a
+   project writing its own release guard reads it.
+
+**Not done.** `commit-push.sh` was reported to fail in a story worktree with no upstream; here it
+already pushes `origin <branch>` and has no pull step, so nothing changed (checked against a
+`git worktree add --no-track` worktree). The release guard itself is project-declared and not
+shipped, so only its rule and the shipped scripts could be fixed. Other `| head -1` uses
+under `pipefail` read tiny outputs and were left. `guard-secrets.sh`'s `${scan_text// }` test is
+quadratic on large payloads with many spaces; noted, not changed.
+
+**Tests.** `scripts/test/sim-fixes.sh` (PATH shims, no Simulator), `evals-runner.sh` (extended),
+`sabotage-emptydir.sh`, `hook-pipefail.sh`; each fails against the previous scripts.

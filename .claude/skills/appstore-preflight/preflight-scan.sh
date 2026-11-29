@@ -477,7 +477,7 @@ versions CURRENT_PROJECT_VERSION CFBundleVersion > "$W/bv"
 for kind in mv bv; do
   while IFS="$TAB" read -r v loc tg; do
     case "$v" in
-      *'$('*|*'${'*) cfg_rows '.*' | grep -qF "$loc" && judge unresolved-setting "$loc" "$tg: $v" ;;
+      *'$('*|*'${'*) grep -qF "$loc" <<<"$(cfg_rows '.*')" && judge unresolved-setting "$loc" "$tg: $v" ;;
       *) echo "$v" | grep -qE "$SHAPE" && continue
          if [ "$kind" = mv ]; then finding marketing-version-shape "$loc" "\"$v\" ($tg)"
          else finding build-number-shape "$loc" "\"$v\" ($tg)"; fi ;;

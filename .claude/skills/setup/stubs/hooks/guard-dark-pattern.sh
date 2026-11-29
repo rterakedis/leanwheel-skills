@@ -36,14 +36,14 @@ esac
 warns=""
 
 # 1. Confirmshaming / guilt-decline copy — a decline framed to shame the user out of it.
-if printf '%s' "$added" | grep -Eiq "i don'?t want|i do not want|i'?ll pay full|no thanks,? i|i'?ll risk it|i (don'?t|do not) (care|need)|rather (not save|pay full|miss)|prefer to (miss|pay full)|don'?t like (saving|discounts|money)"; then
+if grep -Eiq "i don'?t want|i do not want|i'?ll pay full|no thanks,? i|i'?ll risk it|i (don'?t|do not) (care|need)|rather (not save|pay full|miss)|prefer to (miss|pay full)|don'?t like (saving|discounts|money)" <<<"${added:-}"; then
   warns="${warns}
   - confirmshaming copy — a decline option framed to guilt the user"
 fi
 
 # 2. Pre-checked marketing / consent opt-in (web markup or a Swift Toggle defaulting on).
-if printf '%s' "$added" | grep -Eiq '\bchecked\b|\bdefaultChecked\b|isOn:[[:space:]]*\.constant\(true\)'; then
-  if printf '%s' "$added" | grep -Eiq 'newsletter|subscribe|marketing|promotion|opt.?in|consent|add.?on|mailing list|upgrade'; then
+if grep -Eiq '\bchecked\b|\bdefaultChecked\b|isOn:[[:space:]]*\.constant\(true\)' <<<"${added:-}"; then
+  if grep -Eiq 'newsletter|subscribe|marketing|promotion|opt.?in|consent|add.?on|mailing list|upgrade' <<<"${added:-}"; then
     warns="${warns}
   - a pre-checked marketing/consent/add-on opt-in — defaults must not pre-select a paid or consent choice"
   fi

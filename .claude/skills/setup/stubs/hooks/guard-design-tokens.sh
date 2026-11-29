@@ -37,12 +37,12 @@ esac
 warn=""
 if [ "$kind" = "swift" ]; then
   # Color(red:green:blue:) / Color(hex:) / UIColor(red:) literals.
-  if printf '%s' "$added" | grep -Eq 'Color\((red|hex):|UIColor\(red:|\.init\(red:[0-9.]'; then
+  if grep -Eq 'Color\((red|hex):|UIColor\(red:|\.init\(red:[0-9.]' <<<"${added:-}"; then
     warn="hardcoded Color(red:/hex:) literal"
   fi
 else
   # Raw hex, rgb()/rgba(), hsl() literals in markup/styles.
-  if printf '%s' "$added" | grep -Eiq '#[0-9a-f]{3,8}\b|rgba?\([0-9]|hsla?\([0-9]'; then
+  if grep -Eiq '#[0-9a-f]{3,8}\b|rgba?\([0-9]|hsla?\([0-9]' <<<"${added:-}"; then
     warn="hardcoded color literal (#hex / rgb / hsl)"
   fi
 fi
