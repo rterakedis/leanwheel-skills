@@ -1394,6 +1394,17 @@ was edited.
 macOS-only target must pass `--destination 'generic/platform=macOS'`. The guardrails block
 tripwire was reworded (it said only an IDE build merges strings), so the Swift block is `v5`.
 
+**Amended (December 2026): a catalog gets only its own target's strings.** The script fed every
+target's `.stringsdata` to every catalog. On a SwiftUI project with a widget extension it added
+the widget's one key to the app's catalog, which the extension does not contain, so the key could
+never be translated there and the next IDE build could remove it. The script now reads the owning
+target from the build log's `CompileXCStrings … (in target 'X' …)` line. When no target's strings
+match (catalog outside the scheme, or a Swift package's resource-bundle target) it keeps the old
+merge and says so, because syncing against no strings deletes every key; that package case is
+tested with a shim only. Checked on a commit whose catalog Xcode wrote: the widget key is no
+longer added. One key still differs there, a string inside `#if DEBUG` that the command line adds
+and the IDE-written catalog lacks; the cause was not established.
+
 ---
 
 ### DD-87 — Eight fixes from running two story streams in worktrees: numbers at merge, closed epics filed away, freshness by git history, the owner gets device steps only

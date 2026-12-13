@@ -9,9 +9,9 @@ Brings this checkout's String Catalog(s) in line with the code, from the command
 catalog, so every agent build leaves the catalog stale — new keys missing, translator comments
 out of date — and the drift surfaces later as an unexplained diff on `main`. This script does
 the merge itself: a clean `xcodebuild build` into a throwaway DerivedData, then
-`xcrun xcstringstool sync <catalog> --stringsdata <one architecture's .stringsdata>` — the
-same merge an Xcode IDE build performs (measured byte-identical, DD-86). No Xcode window, no
-approval prompt.
+`xcrun xcstringstool sync <catalog> --stringsdata <its own target's .stringsdata, one
+architecture>` — the same merge an Xcode IDE build performs (measured byte-identical, DD-86).
+No Xcode window, no approval prompt.
 
 Fallback to Xcode: `InfoPlist.xcstrings` follows the Info.plist keys, which no .stringsdata
 carries — `xcstringstool sync` would delete its keys. When a built Info.plist string (a
@@ -46,6 +46,7 @@ Exit: 0 in sync (or drift without --check, or no catalog tracked) · 1 drift und
 import json
 import plistlib
 import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -246,6 +247,33 @@ def stringsdata_files(dd):
     return sorted(chosen.values())
 
 
+def catalog_owners(log):
+    """{catalog path: {target build dir, relative to Intermediates.noindex}} from the build log's
+    `CompileXCStrings <target build dir> <catalog> (in target 'T' from project 'P')` lines."""
+    owners = {}
+    for line in log.splitlines():
+        if not line.startswith("CompileXCStrings "):
+            continue
+        try:
+            _, build_dir, catalog = shlex.split(line.split(" (in target ")[0])[:3]
+        except ValueError:
+            continue
+        _, found, target_dir = build_dir.partition("/Intermediates.noindex/")
+        if found:
+            owners.setdefault(Path(catalog).resolve(), set()).add(target_dir.strip("/"))
+    return owners
+
+
+def owned_files(catalog, files, owners, dd):
+    """The .stringsdata of the target(s) that compile this catalog. Xcode gives a catalog only its
+    own target's strings; merging every target's put a widget extension's key in the app's catalog.
+    Returns None when the owner is unknown or extracted no strings (a Swift package compiles its
+    catalog in a separate resource-bundle target): syncing against nothing would delete every key."""
+    base = dd / "Build" / "Intermediates.noindex"
+    dirs = [base / d for d in owners.get(catalog.resolve(), ())]
+    return [f for f in files if any(d in f.parents for d in dirs)] or None
+
+
 def plist_drift(catalog, dd):
     """Keys where the catalog no longer matches the built Info.plist, or [] if some built product's
     Info.plist matches it. Compared: every *UsageDescription string the product declares, plus
@@ -284,27 +312,28 @@ def plist_drift(catalog, dd):
 
 def cli_build(root, project, o, sim, dd):
     """Clean build into a throwaway DerivedData: a reused one keeps .stringsdata of deleted
-    sources, which would keep their keys alive in the catalog."""
+    sources, which would keep their keys alive in the catalog. Not -quiet: catalog_owners() reads
+    the log. Returns (reason it failed or None, build log)."""
     scheme = resolve_scheme(project, o["scheme"], sim, o["timeout"])
     if not scheme:
-        return "no scheme — pass --scheme or set `scheme` in .leanwheel/sim.json"
+        return "no scheme — pass --scheme or set `scheme` in .leanwheel/sim.json", ""
     cmd = ["xcodebuild", "build", *container_args(project), "-scheme", scheme,
-           "-destination", o["destination"], "-derivedDataPath", str(dd), "-quiet"]
+           "-destination", o["destination"], "-derivedDataPath", str(dd)]
     print(f"building {rel(root, project)} (scheme {scheme}) with xcodebuild …")
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=o["timeout"])
     except subprocess.TimeoutExpired:
-        return f"xcodebuild did not finish within {o['timeout']}s"
+        return f"xcodebuild did not finish within {o['timeout']}s", ""
     if r.returncode != 0:
-        tail = [l for l in (r.stdout + r.stderr).splitlines() if "error" in l.lower()][:10]
+        tail = [l for l in (r.stdout + r.stderr).splitlines() if "error:" in l.lower()][:10]
         for line in tail:
             print(f"  {line}", file=sys.stderr)
-        return "build failed — catalog not trusted"
-    return None
+        return "build failed — catalog not trusted", ""
+    return None, r.stdout
 
 
-def cli_sync(targets, files):
-    r = subprocess.run(["xcrun", "xcstringstool", "sync", *map(str, targets),
+def cli_sync(target, files):
+    r = subprocess.run(["xcrun", "xcstringstool", "sync", str(target),
                         "--stringsdata", *map(str, files)], capture_output=True, text=True)
     if r.returncode != 0:
         return f"xcstringstool sync failed — {(r.stderr or r.stdout).strip()[:300]}"
@@ -427,9 +456,9 @@ def main(argv):
             print("--xcode: syncing through the running Xcode")
         else:
             try:
-                why = cli_build(root, project, o, sim, dd)
+                why, log = cli_build(root, project, o, sim, dd)
             except (OSError, subprocess.TimeoutExpired) as exc:
-                why = f"xcodebuild could not run — {exc}"
+                why, log = f"xcodebuild could not run — {exc}", ""
             if why:
                 return fail(why)
             plist_cats = [c for c in catalogs if c.stem == PLIST_TABLE]
@@ -456,11 +485,17 @@ def main(argv):
                         targets.append(t)
                     else:
                         targets.append(c)
-                print(f"merging {len(files)} .stringsdata into {len(code_cats)} catalog(s) with xcstringstool sync …")
-                why = cli_sync(targets, files)
-                if why:
-                    return fail(why)
+                owners = catalog_owners(log)
                 for c, t in zip(code_cats, targets):
+                    own = owned_files(c, files, owners, dd)
+                    if own is None:
+                        print(f"{rel(root, c)}: no target's strings could be matched to this catalog — "
+                              "merging every target's; check that each added key belongs here")
+                        own = files
+                    print(f"merging {len(own)} .stringsdata into {rel(root, c)} with xcstringstool sync …")
+                    why = cli_sync(t, own)
+                    if why:
+                        return fail(why)
                     result[c] = t.read_bytes()
                 if work:
                     shutil.rmtree(work, ignore_errors=True)

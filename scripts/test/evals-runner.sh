@@ -63,6 +63,12 @@ check "scope: --epic + --case narrows to 2 cases" \
   last_is "$OUT" "RUN epic 1: 2/2 command pass, 0 judge skipped. Regressions: none"
 check "scope: --quiet suppresses PASS lines"        lacks "$OUT" "PASS"
 
+# --file skips scope resolution; the run must still reach its report line and exit 0 on green.
+run_in "$TMPD" --file "$FIX/green/docs/evals/epic-1.md" --case 1.1
+check "scope: --file exits 0 when its cases pass"   eq "$CODE" 0
+check "scope: --file names the file in the report line" \
+  last_is "$OUT" "RUN file epic-1.md: 2/2 command pass, 0 judge skipped. Regressions: none"
+
 # ---- negative: every failure mode fails, each named, each for its own reason --------
 run_in "$FIX/neg"
 check "neg: exits 1"                                eq "$CODE" 1

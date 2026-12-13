@@ -97,6 +97,11 @@ if [ ${#FILES[@]} -eq 0 ]; then
     )
     SCOPE="all"
   fi
+else
+  # --file skips discovery, so name the files here: the report line below always needs a scope
+  # (left unset, `set -u` killed the run after the last case and every --file run exited 1).
+  SCOPE="file"
+  for f in "${FILES[@]}"; do SCOPE="$SCOPE $(basename "$f")"; done
 fi
 [ ${#FILES[@]} -eq 0 ] && { echo "no eval files found under $DIR" >&2; exit 2; }
 
