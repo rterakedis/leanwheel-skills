@@ -128,8 +128,8 @@ Spawn `lw-story-creator` (default model: Sonnet) via the Agent tool. Prompt it w
 ### Phase 2 — Dev Story
 
 1. **Probe (zero-token):** if the project CLAUDE.md has a `## Probe` section, run its command first. Non-zero exit = environment fault: report it and pause the flywheel — no spawn, no ledger line, no story HALT (DD-80).
-2. Spawn `lw-story-developer` via the Agent tool with the story file path. Pass `model: opus` **only if `swift_project`** (otherwise the pinned Sonnet). Instruct it to run the full dev-story workflow including the Build & Test Gate, the evals RUN via `scripts/evals.sh` (if `docs/evals/` exists), and invariant/design verification. On Swift dev-story scopes the gate (targeted runs, one full plan) — never ask for more. It stops at `review`; it does not review its own diff.
-3. From the report capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `RAN`, `RELIED ON`, `FINAL CYCLE NEEDS`, `REVIEW HANDOFF`.
+2. Spawn `lw-story-developer` via the Agent tool with the story file path. Pass `model: opus` **only if `swift_project`** (otherwise the pinned Sonnet). Instruct it to run the full dev-story workflow including the Build & Test Gate, the evals RUN via `scripts/evals.sh` (if `docs/evals/` exists), and invariant/design verification. On Swift dev-story scopes the gate to this story's screens — never ask for more. It stops at `review`; it does not review its own diff.
+3. From the report capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `RAN`, `RELIED ON`, `FINAL CYCLE NEEDS`, `SCREENS`, `REVIEW HANDOFF`.
 4. **Operational doc sync (cheap, orchestrator-owned):** the developer does **not** run docs-sync (it would land on the dev model).
    - `INFRA TOUCHED: yes` → spawn **`lw-docs-sync`** (Haiku) via the Agent tool with the story file path and op `OPERATIONAL`; capture its `DOCS UPDATED` return for the checkpoint/ledger.
    - `INFRA TOUCHED: no` → skip the spawn entirely (zero cost).
@@ -150,8 +150,8 @@ Spawn `lw-story-creator` (default model: Sonnet) via the Agent tool. Prompt it w
 
 ### Phase 3b — Final Cycle (Swift projects)
 
-`swift_project` and the review (and any follow-up) is green → read [final-cycle.md](final-cycle.md) now and run it: **one** full verification cycle, on the story's tree merged with main, before any PR, merge, or commit sign-off (DD-84).
-- Phases 2–3 ran only what they changed; this is the one run that sees everything. Never skipped, never repeated "to be sure".
+`swift_project` and the review (and any follow-up) is green → read [final-cycle.md](final-cycle.md) now and run it: the unit suite and this story's flows, on its tree merged with main, before any PR, merge, or commit sign-off (DD-89).
+- Never skipped, never widened to the full plan, a device matrix or an audit of other screens "to be sure".
 - Pass it `FINAL CYCLE NEEDS` = the higher of the developer's and the reviewer's values.
 - Anything but `FINAL CYCLE: green` → the story does not advance (final-cycle.md → *On red*; blocked = pause).
 - Not Swift → skip; `FINAL CYCLE: n/a`.

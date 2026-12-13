@@ -60,11 +60,11 @@ Input: a story file path (and its `{epic}.{story}`).
    a `type: command` case to `docs/evals/epic-{epic}.md`:
    - Prefer the project's existing test command with a filter to the new test(s)
      (`swift test --filter X`, `pytest -k x`, `npm test -- -t "x"`, `go test -run X`).
-   - **Exception — runners that boot a Simulator** (`xcodebuild … test`): use the
-     **same unfiltered suite command** for every case, with a per-case
-     `output-contains:` needle on the test/suite name. RUN batches identical
-     commands into one launch; per-case filtered invocations cost one Simulator
-     launch each and exhaust it on a long run.
+   - **Exception — runners that boot a Simulator** (`xcodebuild … test`): use **one
+     filtered command shared by all of the story's cases** (`-only-testing:` for each
+     suite and flow they need), with a per-case `output-contains:` needle on the
+     test/suite name. RUN batches identical commands into one launch; a filter per
+     case costs one launch each, and the unfiltered suite costs a full plan (DD-89).
    - If the AC is an HTTP/CLI behavior, a `curl`/CLI invocation with
      `output-contains:` is fine.
    - **A needle containing a quote must escape it as `\"`.** Swift Testing prints
@@ -138,18 +138,20 @@ What the script guarantees, so no skill has to restate it:
 A failing `command` case is a **regression**: surface it exactly like a red Build & Test
 Gate — the caller must fix and re-run or HALT, never proceed over red.
 
-**How often, on Swift / Apple projects (DD-84).** A case there usually shares the unfiltered
-suite command, so one RUN is one full test plan — tens of minutes. The cadence is therefore:
+**How often, on Swift / Apple projects (DD-89).** A case there that shares the unfiltered
+suite command turns one RUN into one full test plan — tens of minutes to hours. Give a
+story's cases one shared filtered `run:` (BUILD, step 2). The cadence is:
 
 | When | Scope | Command |
 |---|---|---|
 | dev-story, code-review | only the cases that phase added, enabled or touched | `--case {id}` |
-| the story's final cycle (`skills/story-flywheel/final-cycle.md`) | the epic, **once per story** | `--epic {n}` |
-| the epic boundary | the full cumulative set | no scope flag |
+| the story's final cycle (`skills/story-flywheel/final-cycle.md`) | this story's cases | `--case {epic}.{story}` |
+| the epic boundary | the epic's cases, once; one whose `run:` is the unfiltered suite is named and left for the release | `--epic {n}`, or `--case` per filtered case |
+| before a release | the full cumulative set | no scope flag |
 
-A regression in an earlier story's case therefore shows at the end of the story rather than
-mid-development — accepted, because the alternative was the same RUN three or four times per
-story on unchanged code. Every other stack keeps `--epic {n}` in dev-story and code-review:
+A regression in an earlier story's case therefore shows at the epic boundary, and in an earlier
+epic's case before the release — accepted, because the alternative is hours per story on
+unchanged code. Every other stack keeps `--epic {n}` in dev-story and code-review:
 its RUN costs seconds.
 
 **Judge cases.** The script counts `type: judge` cases and reports them skipped; judging

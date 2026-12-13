@@ -177,8 +177,9 @@ Defaults: `light,dark` × `large,accessibility-extra-large` × `iphone`. Overrid
 flag for the whole invocation, never a fourth matrix axis — a landscape set is one
 more invocation, exactly like a different route.
 
-Consumed by `/design-verify`, which compares the captures against the story's Design
-Contract. The accessibility-XL column is not decoration — truncation and
+Consumed by `/design-verify`. A story captures only its own screens with `--devices iphone
+--appearances light --sizes large`; the defaults above are for the epic's audit. There, the
+accessibility-XL column is not decoration — truncation and
 pushed-off-screen controls live there and nowhere else.
 
 **`--assetcapture` (implied by `--store`).** Passes `--assetcapture` to the app so every
@@ -538,20 +539,23 @@ Unit suites run in seconds; a serial XCUITest plan runs in tens of minutes and i
 >99% of a full plan's wall clock. Scale the gate to the diff:
 
 - **Unit suite — always**, every iteration. Nothing is fast enough to justify skipping it.
-- **UI flows — only those the diff touches** (`-only-testing:<Target>/<Flow>`).
-- **Full plan — once per story by the developer before handoff, once in the story's final
-  cycle on the tree merged with main, and at the epic boundary.** Never once per phase.
-  *(Amended, DD-84: this bullet read "once, at the epic boundary". A flaw reached main because
-  one width was never run by any scored gate before the merge, so each story now gets exactly
-  one scored merged-tree cycle. The opposite failure is as real: developer, reviewer, follow-up
-  reviewer and merge each running the whole cycle made a story take three to four hours.)*
+- **UI flows — only those of the screens the story built or changed**
+  (`-only-testing:<Target>/<Flow>`), on the primary device at the default appearance.
+- **Full plan — once, before a release.** Never per story, per phase or per epic. *(Amended,
+  DD-89: DD-84 had made this bullet once per story before handoff, again in the story's final
+  cycle, and again at the epic boundary. One project's plan then grew past four hours.)*
+- **Dark mode, accessibility sizes, other devices — once per epic,** over that epic's screens
+  only, after its last story. List every breakage, fix them all at once, re-run only the
+  screens that broke.
+- **An audit walk that visits every screen must take a filter.** A contrast or accessibility
+  flow over a list of screens costs more with every story. Give it a screen-name filter
+  from the start. A story adds its screen to the list and does not run the walk; adding the
+  screen does not make the walk a "touched" flow. Two such walks were 107 of one story's 133
+  verification minutes.
 - **Exception:** a diff touching shared test infrastructure or a bootstrap path every flow
-  exercises — then the related flows *are* all of them.
-- **The device / layout matrix is sized the same way:** every cell for a story that touches
-  layout, navigation, or the root view; one cell per width class for any other story; every
-  cell at the epic boundary.
-- **A reviewer proves a log before trusting it, and trusts it before re-running it:** complete,
-  unfiltered, scored green, and no source file changed since the tree it ran on.
+  exercises adds the 2–4 smoke flows, not the full plan.
+- **A reviewer proves a log before trusting it, and trusts it before re-running it:** it covers
+  the unit target and the story's flows, it is green, and no source file changed since.
 - **Pinned counts** (test totals, suite lists, matrix cells the scorer compares against) are
   rewritten by one reset script from a fresh log, never by hand. Two branches hand-bumping the
   same number is a merge conflict every time, and resolving it by hand is a guess.

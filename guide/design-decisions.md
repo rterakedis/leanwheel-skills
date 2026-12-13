@@ -11,7 +11,7 @@ Not to be confused with a user project's `docs/project/decisions.md` (owned by t
 ## Contents
 
 - Principles: DD-01 verifiable artifacts over guardrails · DD-02 contract vs conduct · DD-03 fail loudly
-- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam · DD-84 one full verification cycle per story on Swift
+- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam · DD-84 one full verification cycle per story on Swift · DD-89 a story verifies its own screens, the epic's screens are audited once
 - Orchestration: DD-20 subagent routing · DD-73 effort pinned per runner · DD-75 the author never reviews its own diff · DD-21 non-return rule · DD-22 orchestrator-owned tracking · DD-23 epic-context cache gate · DD-24 docs-sync audiences · DD-25 boundary merge
 - Testing & test plans: DD-30 manual pass at the epic boundary · DD-31 TESTING PLAN split + subtract · DD-32 plan-defect kind · DD-33 done stories immutable · DD-34 testability foundation · DD-35 flow tiering · DD-36 e2e backfill
 - Simulator automation: DD-40 sim.sh + route navigation · DD-41 silent-failure guards · DD-42 orientation · DD-43 store preset · DD-44 sim.json committed · DD-45 release parity for store captures · DD-46 vendored-script drift is reported, never silent · DD-47 runtime pin + ambiguity guard
@@ -1176,6 +1176,8 @@ Exit Conditions mention an ALL EPICS COMPLETE message defined only in story-flyw
 
 ### DD-84 — On Swift projects the full verification cycle runs once per story, on the merged tree; every earlier phase runs in proportion and says what it relied on
 
+> **Superseded in part by DD-89:** no full plan, device matrix or epic-wide evals per story any more; those run before a release. The merged-tree cycle, proving a log before relying on it, `RAN` / `RELIED ON`, and the pinned-counts rule stand.
+
 **Context.** On an iOS app with a serial XCUITest plan (one epic, 17 stories), one whole
 verification cycle took 60 to 70 minutes: a clean full test plan (15–20 min, almost all UI
 tests), an iPad smoke matrix (20–30 min), the epic's evals (10–20 min), and a Release build with
@@ -1548,3 +1550,43 @@ multi-spawn run; the shape and the classification are tested on the creator inst
 simulator or browser). The review-side string check is tested on a Python fixture
 (`code-review-strings-shipped`, and the skip path in `code-review-independence`); the
 Apple path that reuses the catalog's key list has no eval, since it needs Xcode.
+
+---
+
+### DD-89 — A story verifies only the screens it built; the epic's screens are audited once, at the end; the whole app runs before a release
+
+**Context.** The owner of a SwiftUI project reported that a single story was taking days, where
+an earlier app on the same skills had not. DD-84 had cut four to six full cycles per story to
+two full plans (developer handoff, final cycle) plus a device matrix and the epic's evals. That
+was sized for a 15 to 20 minute plan. The project's plan reached 4 h 24 min, and one story's
+final cycle 332 minutes. 97 of the plan's minutes were two audit walks (contrast, accessibility
+tree) that visit every screen. When the project dropped the full plan per story, a cycle still took
+133 minutes: each new screen was registered in the walks' list, so the walks counted as
+"touched" flows and re-audited every screen. They were 107 of the 133 minutes.
+
+The earlier app's own runbook ran the full plan once, at the epic boundary, and had no
+whole-app audit walk. DD-84 had amended that same bullet in the simulator stub to per-story.
+
+**Decision (the owner's).**
+
+1. **Per story:** the unit suite and the flows of the screens the story built, on the primary
+   device at the default appearance. design-verify follows the same scope.
+2. **Per epic, after its last story:** one audit of that epic's screens, in light, dark,
+   accessibility sizes and each device class. Run it to the end, list every breakage, fix them
+   all in one story, re-check only the screens that broke (`epic-flywheel/epic-audit.md`).
+3. **Before a release:** the whole app, once (`final-cycle.md` → *Whole-app run*). The owner did
+   not ask for this one; it is the remaining place the full plan runs at all.
+
+**Mechanics.** `SCREENS` is a new dev-story report field, so the audit's list is recorded rather
+than reconstructed. `FINAL CYCLE NEEDS` loses `matrix=`. The handoff log on Swift is the filtered
+*story run*, and the reviewer checks it against `SCREENS` instead of requiring an unfiltered log.
+A story's Swift eval cases share one filtered `run:`; the old advice (the unfiltered suite for
+every case) made each evals RUN a full plan. A walk over many screens must take a filter, and
+registering a screen in one never makes it a touched flow.
+
+**Cost accepted.** A regression on a screen the epic did not touch surfaces before the release,
+and dark-mode or large-text breakage surfaces at the end of the epic. Both are fixed in a batch.
+
+**Not done.** No eval drives a Swift flywheel end to end, so the new scope is untested there.
+Projects scaffolded earlier keep their own `simulator.md` and `CLAUDE.md` until
+`/upgrade-project`; a project rule that still asks for a full plan per story wins until edited.

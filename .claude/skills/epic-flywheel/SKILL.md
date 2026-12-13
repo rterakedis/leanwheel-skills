@@ -7,18 +7,19 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
 **Goal:** Take a whole epic from "stories not started" to "all stories implemented, reviewed, and verified together" with minimal steering. The per-story automated gates (Build & Test, evals RUN, invariant verification) still stop the loop on a real compounding bug; the **manual / integration test pass is deferred to the epic boundary** (DD-30).
 
-**Swift projects verify once per story, not once per phase (DD-84).** A whole verification cycle on an app with an XCUITest plan costs about an hour; run by the developer, the reviewer, the follow-up reviewer and the merge, it made a story take three to four hours. So each phase runs in proportion to what it changed, and **one final cycle** runs on the story's tree merged with main before anything is closed or merged (Step 3b). The accepted cost: a bug surfaces at the end of the story or at the merge rather than mid-review, and a red final cycle takes longer to trace. Do not restore per-phase full runs to buy that signal back.
+**A story verifies only the screens it built; the epic's screens are audited once, at the end (DD-89).** Each story runs its own screens at the default appearance. After the last story, one audit covers every screen of the epic in light, dark and accessibility sizes: list every breakage, fix them all in one story, re-check only the screens that broke, move on. The whole app runs only before a release. The accepted cost: a regression on an untouched screen surfaces then. Do not restore full plans, device matrices or whole-app audits per story or per epic.
 
 **Relationship to `/story-flywheel`:** the autonomous, epic-scoped layer above it — same three subagents and model routing (story-flywheel → **Subagent Delegation & Model Routing**; not duplicated here). Adds:
 1. commit-per-step so a bad story can be unraveled;
 2. within-epic auto-advance on clean stories;
-3. an **Epic Boundary Gate** (build+test+evals+invariants across the whole epic, **HALTs for help** on any failure);
+3. an **Epic Boundary Gate** (build+test+evals+invariants, and one audit of the epic's screens; **HALTs for help** on failure);
 4. continuous deferred-item re-homing;
 5. a deduplicated **rolled-up test plan** that subtracts what automation already proves, then splits the rest into simulator-runnable vs physical-device-required.
 
 **Phase files** — read each only when its phase is reached, and re-read it then rather than relying on memory (a long epic compacts this context):
 - Review green on a Swift project (Step 3b) → [`../story-flywheel/final-cycle.md`](../story-flywheel/final-cycle.md)
 - Epic boundary, gates 1–4c and the step 6 report → [boundary-gate.md](boundary-gate.md)
+- Epic boundary, gate 1b audit → [epic-audit.md](epic-audit.md)
 - Epic boundary, step 5 test plan → [test-plan-rollup.md](test-plan-rollup.md)
 - Epic boundary, step 5b, only when its condition holds → [squash-merge.md](squash-merge.md)
 
@@ -106,8 +107,8 @@ Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONT
 ### Step 2 — Dev Story → commit
 1. **Probe:** run CLAUDE.md's `## Probe` command if present — non-zero exit pauses the loop as an environment fault, no spawn, no HALT (story-flywheel → Phase 2).
 2. **Track:** `gh-track.sh transition {issue#} in-progress` before spawning, so a long dev pass shows the right state.
-3. **Spawn** `lw-story-developer` (`model: opus` only if `swift_project`) with the story file path. It runs the full dev-story workflow: implementation, **Build & Test Gate** (verify by running — on Swift scoped by dev-story to targeted runs plus one full plan), **evals RUN** (if `docs/evals/`), and invariant + design verification, then stops at `review`.
-4. Capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `RAN`, `RELIED ON`, `FINAL CYCLE NEEDS`, `TESTING PLAN`, `REVIEW HANDOFF`.
+3. **Spawn** `lw-story-developer` (`model: opus` only if `swift_project`) with the story file path. It runs the full dev-story workflow: implementation, **Build & Test Gate** (verify by running — on Swift scoped by dev-story to the unit suite and this story's flows), **evals RUN** (if `docs/evals/`), and invariant + design verification, then stops at `review`.
+4. Capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `RAN`, `RELIED ON`, `FINAL CYCLE NEEDS`, `SCREENS`, `TESTING PLAN`, `REVIEW HANDOFF`.
 
 Then:
 - **On HALT or red gate:** stop the loop. Report which story and why; do **not** commit a red story. Resume with `/epic-flywheel {N}` after the blocker is fixed. A `blocked` environment fault pauses the same way but is not a story failure.
@@ -120,6 +121,7 @@ Then:
   ## {epic}.{story} — {title}
   AUTOMATED: {names}
   MANUAL: {tagged lines}
+  SCREENS: {the report's SCREENS}
   ```
   The `AUTOMATED` names are the subtract list the boundary greps against.
 
@@ -137,7 +139,7 @@ Per story-flywheel → Phase 3 (not duplicated here): **always** spawn `lw-story
 - **Track:** `gh-track.sh close {issue#} "Story {epic}.{story} complete"` (applies `done` + closes — milestone progress ticks up here) — on green, and on Swift only after Step 3b is green.
 
 ### Step 3b — Final Cycle (Swift projects) → commit
-Per story-flywheel → Phase 3b: read [`final-cycle.md`](../story-flywheel/final-cycle.md) and run the story's **one** full verification cycle on its tree merged with main, with `FINAL CYCLE NEEDS` = the higher of the developer's and reviewer's values.
+Per story-flywheel → Phase 3b: read [`final-cycle.md`](../story-flywheel/final-cycle.md) and run it for this story's screens on its tree merged with main, with `FINAL CYCLE NEEDS` = the higher of the developer's and reviewer's values.
 - It runs before the story's issue is closed and before any PR or merge the project's flow makes for this story — nothing merges without it. Once that merge lands, run deferred → **NUMBER** on main.
 - Green → **commit** anything it produced (merge commit, catalog sync, pin-reset output): `story {epic}.{story}: final cycle`.
 - Red or blocked → the story is not closed; follow final-cycle.md → *On red*, or pause on an environment fault.
@@ -156,8 +158,9 @@ All stories implemented, reviewed, and individually green. Now verify the epic *
 
 Read [boundary-gate.md](boundary-gate.md) now for the procedure of gates 1–4c and step 6 — re-read it at the boundary even if it was read earlier. Run in order:
 
-1. **Epic Build & Test Gate (whole project)** — full, unfiltered build + test. Red build / any failing test → **HALT**.
-2. **Evals RUN — full cumulative set** — `bash scripts/evals.sh --quiet`. Any regression → **HALT**.
+1. **Epic Build & Test Gate** — build, unit suite and the epic's flows on Swift; the whole suite elsewhere. Red → **HALT**.
+   - **1b. Epic audit** — the epic's screens only, every appearance, one pass; fix all breakages in one story, re-check only what broke ([epic-audit.md](epic-audit.md)).
+2. **Evals RUN** — the epic's cases on Swift; the cumulative set elsewhere. Any regression → **HALT**.
 3. **Invariant verification sweep** — any invariant left `[ ] UNVERIFIED` → **HALT** (DD-14).
 4. **Deferred sweep** — two-pass; LOG-AND-SCHEDULE any orphan.
    - **4a. CLAUDE.md budget check** (zero-token, non-blocking).

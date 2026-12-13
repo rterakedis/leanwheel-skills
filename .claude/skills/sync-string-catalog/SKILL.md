@@ -46,7 +46,7 @@ why names the Xcode fallback, tell the user the one-line fix (open Xcode with MC
 approve the connection). Never record `in-sync` because the script could not run.
 
 **Who runs CHECK (DD-84).** Each CHECK is a clean build, so it runs where it can find
-something new: dev-story once after its full plan; the flywheel's final cycle always, on the
+something new: dev-story once after its story run; the flywheel's final cycle always, on the
 tree merged with main (a routine merge casualty); code-review only when its own patches touched
 a user-facing string or comment, or the author's result was `unavailable`. A standalone review
 runs CHECK unconditionally.

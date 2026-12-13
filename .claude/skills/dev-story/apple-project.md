@@ -31,33 +31,38 @@ Projects with `docs/setup/swift/testability.md` (canonical, DD-34):
 - New user-facing views get the exact `.accessibilityIdentifier`s the story's Design Contract names.
 - A task that adds a screen adds its deep-link route in the same task.
 
-## Gate scope — run in proportion, one full plan before handoff (Build & Test Gate step 1)
+## Gate scope — only what this story built (Build & Test Gate step 1)
 
-**Why.** A serial XCUITest plan is tens of minutes and a whole verification cycle about an hour. The flywheel runs that whole cycle **once per story**, on the tree merged with main, right before the PR (`skills/story-flywheel/final-cycle.md`, DD-84) — that final cycle is the safety net, so your job is fast signal on what *you* changed, not a rehearsal of it. You still verify by running: what changes is how much you run, never whether.
+**Why.** A serial XCUITest plan grows with every screen, so any per-story step that visits the whole app gets slower with every story. You prove the screens you built; the epic's audit and the pre-release run prove the rest (DD-89; `skills/story-flywheel/final-cycle.md`). You still verify by running: what changes is how much you run, never whether.
 
-- **While iterating:** the unit suite every time (seconds), plus only the UI flows this story touches (`-only-testing:{Target}/{Flow}`). A diff touching shared test infrastructure or a bootstrap path every flow exercises touches all of them.
-- **Before handing off: exactly one full, unfiltered plan**, green. Then record the tree it proved: `LOG TREE=$(git add -A && git write-tree)`. A code change after that makes the log stale — re-run what the change touches and say so in `RAN`; do not re-run the full plan for a story-file or doc edit.
-- **Not yours to run:** the device/layout matrix, the epic's eval RUN, the Release build / release guard. They run in the final cycle. Report what it needs via `FINAL CYCLE NEEDS` (dev-story → Verification record). `/design-verify` for a UI story is unchanged — it renders your changed surfaces, it is not the matrix.
-- **Evals (step 3):** run only the cases this story added or enabled — `bash scripts/evals.sh --case {epic}.{story} --quiet` — so a new case is seen to parse and pass. (A case whose `run:` is the unfiltered suite costs one more full run; that is the price of proving the case.)
-- **Standalone** (no flywheel will run a final cycle): after the review, run `final-cycle.md` yourself, or tell the user it is still owed. Never let a story merge with no full merged-tree cycle.
-- **Cost accepted:** something outside your targeted run may break and only show in the final cycle. That is the agreed trade — do not widen every run to prevent it.
+- **While iterating:** the unit suite every time (seconds), plus only the UI flows of the screens this story built or changed (`-only-testing:{Target}/{Flow}`), on the primary device at the default appearance.
+- **Before handing off:** one *story run*, green: the whole unit target plus those flows, to `story-run.log`. Then record the tree it proved: `LOG TREE=$(git add -A && git write-tree)`. A code change after that makes the log stale — re-run what the change touches and say so in `RAN`.
+- **Never in a story:** the full plan, the device/layout matrix, dark mode or accessibility-size runs, iPad runs of an iPhone-first app, or a walk over many screens (a contrast or accessibility audit flow). Adding your screen to such a walk's list is your work; running the walk is not, and it never counts as a flow you "touched".
+- **Shared test infrastructure or a bootstrap path changed:** add the project's 2–4 smoke flows, not the full plan.
+- **Evals (step 3):** only the cases this story added or enabled — `bash scripts/evals.sh --case {epic}.{story} --quiet`. A story's cases share one filtered `run:`, never the unfiltered suite (evals → BUILD).
+- **Release guard:** the final cycle's. Report it via `FINAL CYCLE NEEDS`.
+- **Standalone** (no flywheel will run a final cycle): after the review, run `final-cycle.md` yourself, or tell the user it is still owed.
+- **Cost accepted:** something on a screen you did not touch may break and only show later. Do not widen your run to prevent it.
 
 ## Build + test command (Build & Test Gate step 1)
 
-Mandatory on Apple projects. Project `## Quiet commands` entries (targeted, full plan) win over these.
+Mandatory on Apple projects. Project `## Quiet commands` entries win over these.
 
 ```bash
-# Xcode project/workspace — quiet, full log on disk, last 40 lines in context
+# whole plan — only for a project with no UI-test target, or the run before a release
 mkdir -p .leanwheel/logs && [ -f .leanwheel/logs/.gitignore ] || echo '*' > .leanwheel/logs/.gitignore   # self-ignoring, like .leanwheel/sim/
 xcodebuild -quiet -scheme {scheme} -destination 'platform=iOS Simulator,name={device}' build test \
   2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40
 # or SwiftPM
 swift build -q && swift test -q 2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40
-# targeted (while iterating) — its own log, so it never overwrites the full-plan log
+# story run (before handoff): the whole unit target plus this story's flows
+xcodebuild -quiet -scheme {scheme} -destination 'platform=iOS Simulator,name={device}' build test \
+  -only-testing:{UnitTarget} -only-testing:{UITarget}/{Flow} 2>&1 | tee .leanwheel/logs/story-run.log | tail -n 40
+# targeted (while iterating)
 xcodebuild -quiet -scheme {scheme} -destination 'platform=iOS Simulator,name={device}' test \
   -only-testing:{Target}/{SuiteOrFlow} 2>&1 | tee .leanwheel/logs/targeted.log | tail -n 40
 ```
 
-`build-test.log` is always a **full, unfiltered** run — the reviewer relies on it. Filtered runs go to `targeted.log`.
+`story-run.log` is the run the reviewer relies on: the whole unit target plus every flow of this story's screens. Iteration runs go to `targeted.log`. No UI-test target → the whole plan is the story run.
 
 `{device}` = a simulator the installed Xcode ships — `scripts/sim.sh doctor` lists them.

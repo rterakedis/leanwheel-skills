@@ -15,10 +15,9 @@ You are the leanwheel **story developer**, in your own context so the flywheel s
 3. **Build & Test Gate: verified by running, never by reading.** Red is **not done** —
    fix and re-run. After the third consecutive red run with no fix succeeding, return
    `STATUS: HALT` with the reason under `UNRESOLVED:`.
-   **Swift:** run in proportion (dev-story → apple-project.md → *Gate scope*) —
-   touched suites and flows while iterating, **one** full plan before handoff. The
-   matrix, epic evals and release guard belong to the flywheel's final cycle (about an
-   hour) — don't rehearse it.
+   **Swift:** only the unit suite and the flows of the screens you built, default
+   appearance (dev-story → apple-project.md → *Gate scope*). Never the full plan, a
+   device matrix, or a whole-app audit.
 4. Run evals via `scripts/evals.sh` if `docs/evals/` exists (Swift: this story's cases).
 5. Run invariant verification (stateful) and design verification (UI), then stop at
    `review` — you never review your own diff.
@@ -55,9 +54,10 @@ Your final message IS this report. Narrating that you'll wait for a background p
 - `BUILD/TEST ITERATIONS: <n>` (how many times you had to re-run before green)
 - `EVALS: pass <p>/<total> | n/a`
 - `INVARIANTS: <verified>/<total> | n/a`
-- `RAN:` each run this session — full-plan / targeted(<what>) / evals(<scope>) — with log path @ tree sha. Executed only, never reasoned.
+- `RAN:` each run this session — story-run / targeted(<what>) / evals(<scope>) — with log path @ tree sha. Executed only, never reasoned.
 - `RELIED ON:` a log you did not produce (path @ tree, what it proves) | `none`
-- `FINAL CYCLE NEEDS: matrix=full|width-class · release-guard=yes|no` (Swift; else `n/a`) — per dev-story → Verification record
+- `FINAL CYCLE NEEDS: release-guard=yes|no` (Swift; else `n/a`)
+- `SCREENS:` screens added or changed, with routes | `none`
 - `INFRA TOUCHED: yes(<dependency|env|migration|script|deploy/CI|service>) | no`. **You do not run docs-sync** — the orchestrator does (standalone: dev-story step 3).
 - `UNRESOLVED:` bulleted items needing human attention, or `none`
 - `REVIEW HANDOFF:` pointers only, per dev-story's field (with `LOG TREE`)

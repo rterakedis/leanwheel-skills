@@ -7,31 +7,26 @@ Read at the epic boundary, when the last story in the epic has finished its per-
 Order: gates 1 → 4c below, then SKILL.md step 5 (test plan, `test-plan-rollup.md`) and step 5b (conditional squash-merge), then section 6 here.
 
 ## Contents
-- 1. Epic Build & Test Gate (whole project)
-- 2. Evals RUN — full cumulative set
+- 1. Epic Build & Test Gate · 1b Epic audit
+- 2. Evals RUN
 - 3. Invariant verification sweep
 - 4. Deferred sweep · 4a CLAUDE.md budget · 4b Tracking reconcile · 4c Architecture promotion
 - 6. Boundary report
 
-## 1. Epic Build & Test Gate (whole project)
-Run a full, unfiltered build + test — not story-scoped:
-- Apple: `xcodebuild -quiet … build test` (and `swift build -q && swift test -q` for SPM targets).
-- Web: the project's quiet build + test scripts.
-- Else: the documented project command.
+## 1. Epic Build & Test Gate
+- **Apple:** a clean build, the whole unit target, and the UI flows of this epic's screens, in one filtered run on a tree that contains main (dev-story → apple-project.md → *Build + test command*). Not the full plan, not the device matrix: those run once, before a release (`skills/story-flywheel/final-cycle.md` → *Whole-app run*). No UI-test target → the whole plan.
+- **Web:** the project's quiet build + test scripts, unfiltered.
+- **Else:** the documented project command.
 
 Use the project CLAUDE.md `## Quiet commands` invocations when present; always `tee` the full log to `.leanwheel/logs/` and keep only the tail in context (dev-story → Build & Test Gate).
 
-**Apple projects — also, always, whatever each story ran (DD-84):**
-- the **whole** device / layout matrix — every cell. Stories that did not touch layout ran one cell per width class in their final cycle; this is where the rest is run.
-- the **release guard** (or a plain Release-configuration build when the project has none).
-- Score the full-plan log with the project's scorer when it has one. Run on a tree that contains main.
+Red build / any failing test → **HALT**: report the failing target/test output and ask the user how to proceed.
 
-These run once here, not once per story, because they are the slow part of the cycle. Pinned counts changed by the epic are reset by the project's script, never by hand (`skills/story-flywheel/final-cycle.md` → *Pinned counts*).
+## 1b. Epic audit
+Run [epic-audit.md](epic-audit.md): the epic's screens, light / dark / accessibility sizes / device classes, once. Breakages are expected here and do not HALT: list them all, fix them in one story, re-check only the screens that broke. Only its own HALT case stops the epic.
 
-Red build / any failing test / red matrix cell / red release guard → **HALT**: report the failing target/test output and ask the user how to proceed.
-
-## 2. Evals RUN — full cumulative set
-Run `bash scripts/evals.sh --quiet` — every epic, not just this one (per evals → RUN). Any regression → **HALT**, listing the failing cases.
+## 2. Evals RUN
+Apple: the epic's cases, per the cadence table in evals → RUN. Other stacks: `bash scripts/evals.sh --quiet`, every epic. Any regression → **HALT**, listing the failing cases.
 
 ## 3. Invariant verification sweep
 Collect the `### Invariant Verification` blocks recorded by dev-story across this epic's stories (read the short blocks, not full files). Any invariant left `[ ] UNVERIFIED` (no test, no cited enforcing `file:line`) → **HALT** and surface it for the user (DD-14).
@@ -66,8 +61,9 @@ Run after step 5 (and 5b when it applies). `{a}`, `{b}`, `{s}`, `{g}` come from 
 ─────────────────────────────────────────────
 EPIC {N} COMPLETE & VERIFIED — {X} stories
 ─────────────────────────────────────────────
-Build & Test (whole project): {green | HALTED}{ · matrix {n}/{n} cells · release guard green — Apple}
-Evals (cumulative): {p}/{t} command pass
+Build & Test: {green | HALTED}
+{the EPIC AUDIT block}
+Evals: {p}/{t} command pass
 Invariants: {v}/{t} verified
 Deferred re-homed this epic: {n} (0 orphans)
 Architecture learnings promoted: {n} → docs/architecture.md

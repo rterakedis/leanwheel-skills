@@ -135,7 +135,7 @@ Every `fix-now` is recorded here even though it's already applied — the line i
 
 **Verify green:** If any patch or fix-now changed code and a toolchain is present, **run a real build + test** before marking the review done. A patch is only resolved once the toolchain confirms it compiles and tests stay green — never close a review on a fix verified by reading alone.
 
-**Swift / Apple projects scope this differently (DD-84):** read [verify-scope.md](verify-scope.md) now and follow it in place of steps 1 and 4 and the String Catalog trigger below — prove the author's log still applies instead of re-running it, re-run only the suites and flows your patches touch, and leave the full cycle to the flywheel's final cycle. Steps 2, 3 and 5 hold on every stack.
+**Swift / Apple projects scope this differently (DD-89):** read [verify-scope.md](verify-scope.md) now and follow it in place of steps 1 and 4 and the String Catalog trigger below — prove the author's log still applies instead of re-running it, re-run only the suites and flows your patches touch — never the full plan or a whole-app audit. Steps 2, 3 and 5 hold on every stack.
 1. Run quiet + `tee` to `.leanwheel/logs/`, per dev-story → Build & Test Gate or the project's `## Quiet commands`.
 2. Red → fix and re-run, or leave the finding `[ ]` and set Status `in-progress`.
 3. **Blocked** (toolchain busy, simulator held by another session, environment failure) → the review is not done: set Status `in-progress` and report the blocker — a blocked verify is treated exactly like a red one.
