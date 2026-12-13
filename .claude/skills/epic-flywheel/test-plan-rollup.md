@@ -9,7 +9,7 @@ Read at the epic boundary, after gates 1–4c are green. Re-read it then even if
 - After writing
 
 ## Inputs
-- `docs/epics/.epic-{N}-test-plans.md` — the scratch list stashed in Step 2 of each story: one `## {epic}.{story} — {title}` block with `AUTOMATED: {names}` and `MANUAL: {tagged lines}`. The `AUTOMATED` names are the subtract list.
+- `docs/epics/.epic-{N}-test-plans.md` — the scratch list stashed in Step 2 of each story: one `## {epic}.{story} — {title}` block with `AUTOMATED: {names}`, `MANUAL: {tagged lines}` and `SCREENS:` (the epic audit's list). The `AUTOMATED` names are the subtract list.
 - `apple_project` (from Activation step 3) — Apple projects split simulator vs physical-device; non-Apple projects get a generic "automated/local-runnable vs manual" split instead.
 
 ## Procedure
@@ -27,7 +27,7 @@ Read the accumulated `docs/epics/.epic-{N}-test-plans.md` scratch list (collecte
    - **Not covered** → it stays, unless a test could clearly pin it — then say so in `## Notes` as an automation gap (`/e2e-tests` candidate), and keep it as a section-A step for this pass only.
    - Record `{s}` = the number of candidate steps subtracted and `{g}` = the number of automation gaps flagged; both go in the boundary report.
 
-   > **Rule: a test plan step that restates an existing automated assertion is a defect of this step.** Section A may contain only (a) assertions with no flow/eval coverage and (b) visual/layout-judgment passes — design-eye, Dynamic Type, dark mode, copy tone. Everything else is either already pinned (subtract it) or should be (flag it).
+   > **Rule: a test plan step that restates an existing automated assertion is a defect of this step.** Section A may contain only (a) assertions with no flow/eval coverage and (b) visual/layout-judgment passes — design-eye, Dynamic Type, dark mode, copy tone — that the epic audit (gate 1b) did not already judge for that screen. Everything else is either already pinned (subtract it) or should be (flag it).
 4. **Classify every remaining test** by where it can run. **The owner gets device-only steps (DD-87):** anything a simulator (or, for web, a local browser) can reach is automated or done by the agent — never handed to a person.
    - **Simulator / local-runnable** — anything exercisable in the iOS/iPadOS/macOS simulator (or, for web, a local dev server / headless browser). UI flows, navigation, state, layout, Dynamic Type, light/dark, most logic.
      These steps are the orchestrator's, worked in *After writing*.

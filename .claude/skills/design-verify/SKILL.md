@@ -5,7 +5,9 @@ description: Visually verify implemented UI against docs/ux/DESIGN.md tokens and
 
 # Design Verify Skill
 
-**Goal:** Confirm that user-visible UI changes actually match the design contract — by rendering them, not by re-reading the code. Code review catches wrong logic; this catches wrong *pixels*: off-token colors, missing dark mode, broken states, truncated type.
+**Goal:** Confirm that user-visible UI changes actually match the design contract — by rendering them, not by re-reading the code. Code review catches wrong logic; this catches wrong *pixels*: off-token colors, broken states, truncated type.
+
+**Scope (DD-89).** *Story scope* (called by `/dev-story`, and the default): only the surfaces the story changed, at the default appearance — light, default text size, one device or width. *Full scope* (the epic audit, or the user asks): light/dark × text sizes × every device class, for the surfaces named. Never run full scope inside a story.
 
 **When:** Invoked inline by `/dev-story` after DoD passes for any story that changed user-visible UI, or directly via `/design-verify`. Skip entirely (report "no user-visible surface changed") for pure backend/refactor diffs.
 
@@ -30,24 +32,28 @@ Pick the first option that works; degrade gracefully. Never block the story on m
 
 ```bash
 scripts/sim.sh install                                   # once per code change
-scripts/sim.sh shots {surface} --route {route} --seed empty   # then edge / heavy
+# story scope — one capture per required state
+scripts/sim.sh shots {surface} --route {route} --seed empty --devices iphone --appearances light --sizes large   # then edge / heavy
+# full scope (epic audit)
+scripts/sim.sh shots {surface} --route {route} --seed heavy --devices iphone,ipad
 ```
 
-One `shots` run captures the full matrix — light/dark × default/accessibility-XL × iPhone/iPad — into `.leanwheel/sim/shots/{timestamp}/`, downscaled for cheap reading. Read those PNGs back directly.
+Captures land in `.leanwheel/sim/shots/{timestamp}/`, downscaled for cheap reading. Without `--appearances` and `--sizes` a run covers light/dark × default/accessibility-XL. Read those PNGs back directly.
 
 - **Reach the surface by its deep-link route** (`--route`), never by tapping. If the changed surface has no route, that is itself a MEDIUM finding — record it and screenshot what is reachable.
 - **Drive the states the Design Contract requires** via `--seed` (`empty` / `edge` / `heavy`), rather than verifying whatever state the simulator happens to hold.
 - If every screenshot shows a permission alert, the device has a wedged system alert: re-run with `--fresh`.
 - No `sim.sh` (older project): run `scripts/sim.sh doctor` if the script exists, otherwise fall back to the manual checklist below rather than improvising `xcrun` incantations.
 
-The **accessibility-XL column is not optional** — truncation, clipped labels, and controls pushed off-screen appear there and nowhere else.
+At full scope the **accessibility-XL column is not optional** — truncation, clipped labels, and controls pushed off-screen appear there and nowhere else.
 
 **Web / SSG:**
 ```bash
 # Astro: npm run dev | Hugo: hugo server
-# then screenshot changed pages at two widths (mobile ~390px, desktop ~1280px)
+# story scope: changed pages at the site's primary width, light
+# full scope: two widths (mobile ~390px, desktop ~1280px), light and dark
 ```
-Use whatever browser/screenshot tooling the session has (browser MCP, preview tool, Playwright if installed: `npx playwright screenshot --viewport-size=390,844 {url} /tmp/dv-mobile.png`). Capture both `prefers-color-scheme` values if the site supports dark mode.
+Use whatever browser/screenshot tooling the session has (browser MCP, preview tool, Playwright if installed: `npx playwright screenshot --viewport-size=390,844 {url} /tmp/dv-mobile.png`). At full scope capture both `prefers-color-scheme` values if the site supports dark mode.
 
 If the site uses a custom font, check for visible font swap: load a changed page with cache disabled (or first visit in a fresh browser context) and compare a screenshot at first paint vs. after load — text changing glyphs or shifting position is a HIGH finding (guidance requires `font-display: optional` + metric-matched fallback). If tooling can't capture first paint, add "hard-reload with cache disabled and watch body text for flash/reflow" to the manual checklist.
 
@@ -55,7 +61,7 @@ If the site uses a custom font, check for visible font swap: load a changed page
 
 ## Step 3 — Compare
 
-For each captured surface, check against the contract. Read the screenshots (you can view images) and answer:
+For each captured surface, check against the contract. At story scope skip the parts that need another appearance, text size or device; they are not findings and not `manual-required`. Read the screenshots (you can view images) and answer:
 
 | Check | Source |
 |---|---|
@@ -75,7 +81,7 @@ Write results into the story file under `### Design Verification` (create if mis
 
 ```markdown
 ### Design Verification
-- Surfaces verified: {list} ({N} screenshots: light/dark × sizes)
+- Surfaces verified: {list} ({N} screenshots; scope: story | full)
 - Captures: {kept path}
 - [x] {check that passed}
 - [ ] [HIGH/MEDIUM/LOW] {mismatch} — expected {token/state from contract}, observed {what rendered}

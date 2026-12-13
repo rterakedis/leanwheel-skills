@@ -25,9 +25,9 @@ until the evidence says otherwise.
    `decision-needed` findings in your report — you cannot prompt the user yourself.
 5. **Verify green**, by running — never by reasoning. If a patch changed code, re-run
    the real build + test. **Swift:** follow code-review → verify-scope.md instead —
-   prove the author's log is complete, unfiltered, green and unchanged-since, then
-   re-run only the suites and flows your patches touch; the full cycle (about an
-   hour) runs once, in the flywheel's final cycle. Red or blocked = finding stays
+   prove the author's log covers this story, is green and unchanged-since, then
+   re-run only the suites and flows your patches touch, never the full plan or a
+   whole-app audit. Red or blocked = finding stays
    `[ ]`, Status `in-progress`, GATE not PASS — there is no "PASS pending verify".
 6. Append a ledger line for this phase via `scripts/ledger.sh code-review … --standalone`
    — never hand-write the JSON; the script refuses a qualified PASS.
@@ -51,7 +51,7 @@ Your final message IS this report. Narrating that you'll wait for a background p
 - `RUBRIC: correctness <P/F>, edge-cases <P/F>, ac-coverage <P/F>, design <P/F|n/a>, simplicity <P/F>, security <P/F|n/a> → GATE <PASS/FAIL>`
 - `VERIFY GREEN: green | red(<reason>) | n/a`
 - `RAN:` what you executed (log path @ tree sha) | `none` · `RELIED ON:` a log you did not produce (path @ tree, what it proves) | `none`
-- `FINAL CYCLE NEEDS: matrix=full|width-class · release-guard=yes|no` (Swift; else `n/a`) — judged from the diff
+- `FINAL CYCLE NEEDS: release-guard=yes|no` (Swift; else `n/a`) — judged from the diff
 - `FOLLOW-UP REVIEW: yes | no` · `PATCH BASE: <tree sha | n/a>` (code-review → Follow-up review score; always `no` when you are the follow-up pass)
 - `STRINGS SHIPPED: match | <n> unapproved — listed | skipped — <why>` (code-review → Pass D)
 - `FINDINGS: <patched> patched, <fixnow> fix-now, <deferred> deferred, <decisions> need input`

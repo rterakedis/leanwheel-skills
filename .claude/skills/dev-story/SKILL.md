@@ -77,7 +77,7 @@ Before review, verify all items in `checklist.md` pass. Fix any failures first.
 **Verification is by running, not by reading.** Static reasoning is not a substitute for the toolchain — especially for Swift, where result builders, macros (`@Observable`/`@Model`), actor isolation, and `some View` produce errors that cannot be reliably predicted by reading. Before the story can leave `in-progress`, the project must **compile clean and its tests must pass this session** — verified by actually invoking the toolchain, not by inspection.
 
 1. Detect the toolchain and run a real build + test:
-   - **Apple / Swift** (Activation step 4's trigger): mandatory — the `xcodebuild` / SwiftPM invocation is in [apple-project.md](apple-project.md) → *Build + test command*. **Scope differs on Swift:** targeted suites and flows while iterating, one full plan before handoff, and the matrix / epic evals / release guard left to the flywheel's final cycle — [apple-project.md](apple-project.md) → *Gate scope* (DD-84). Every other stack runs its whole suite here, each time.
+   - **Apple / Swift** (Activation step 4's trigger): mandatory — the `xcodebuild` / SwiftPM invocation is in [apple-project.md](apple-project.md) → *Build + test command*. **Scope differs on Swift:** the unit suite plus the flows of the screens this story built, never the full plan or a whole-app audit — [apple-project.md](apple-project.md) → *Gate scope* (DD-89). Every other stack runs its whole suite here, each time.
    - **Web / SSG** (`package.json` present): the project's build + test scripts, quiet reporter — see [web-project.md](web-project.md) → *Build + test command*.
    - **Other toolchains:** run the project's documented build + test command — quiet flag if it has one, `tee` to `.leanwheel/logs/`, tail into context.
    - **Quiet output is the rule:** toolchain output is re-sent on every later turn. Full log on disk (`.leanwheel/logs/build-test.log`) for the failing-line cite; only the tail enters context. If `CLAUDE.md` has `## Quiet commands`, use those invocations verbatim.
@@ -136,23 +136,25 @@ Pointers only. Never summarize what you did or suggest what to check — the rev
 REVIEW HANDOFF
 STORY: {story file path}
 BASE: {the base ref recorded at Activation}
-LOG: .leanwheel/logs/build-test.log | none
+LOG: .leanwheel/logs/build-test.log | .leanwheel/logs/story-run.log (Swift) | none
 LOG TREE: {git write-tree sha taken right after the run that wrote LOG} | none
 ```
 
-`LOG` is a full, unfiltered, green run or `none` — never a filtered one. `LOG TREE` lets the reviewer prove the log still applies instead of re-running it.
+`LOG` is a green run of the whole suite — on Swift the *story run* (apple-project.md → *Gate scope*) — or `none`. `LOG TREE` lets the reviewer prove the log still applies instead of re-running it.
 
 ### Verification record (required report fields)
 
 Every phase says what it ran and what it only relied on, so the next phase can tell proven from assumed (DD-84). All stacks. A report missing either of the first two is incomplete (under a flywheel, a non-return).
 
 ```
-RAN: {each run this session: full-plan | targeted({suites/flows}) | evals({scope}) | catalog-check — log path @ tree sha}
+RAN: {each run this session: full-suite | story-run({flows}) | targeted({suites/flows}) | evals({scope}) | catalog-check — log path @ tree sha}
 RELIED ON: {a log you did not produce this session — path @ tree sha — and what it proves} | none
-FINAL CYCLE NEEDS: matrix=full|width-class · release-guard=yes|no    # Swift only; n/a elsewhere
+FINAL CYCLE NEEDS: release-guard=yes|no    # Swift only; n/a elsewhere
+SCREENS: {each screen this story added or changed, with its route} | none    # the epic audit's list
 ```
 
-- `matrix=full` when the story touches layout, navigation, or the root view; else `width-class`. `release-guard=yes` when it touches a launch argument or DEBUG-only (`#if DEBUG`) code. When unsure, pick the larger — it costs minutes once, and the final cycle is the only place it runs.
+- `SCREENS` also goes in the story's Dev Agent Record. The epic audit checks these screens and no others, so a missing one is never audited.
+- `release-guard=yes` when it touches a launch argument or DEBUG-only (`#if DEBUG`) code. When unsure, `yes`.
 - Never list under `RAN` something reasoned about rather than executed.
 
 ### Testing Plan (required report field)

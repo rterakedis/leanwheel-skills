@@ -9,6 +9,6 @@ Applied from Activation step 4c and On Completion step 2.
 
 ## Design verification (On Completion step 2)
 
-1. Execute **VERIFY** from `skills/design-verify/SKILL.md`: render the changed surfaces (simulator or dev server + screenshots) and compare against the Design Contract.
+1. Execute **VERIFY** from `skills/design-verify/SKILL.md`: render the surfaces this story changed, at the default appearance only (design-verify → Step 2), and compare against the Design Contract. Dark mode, accessibility sizes and other devices are the epic audit's.
 2. Write results to `### Design Verification` in the story file. Unresolved mismatches stay in that section; the reviewer turns them into findings.
 3. No rendering tooling available → record the manual checklist and continue.
