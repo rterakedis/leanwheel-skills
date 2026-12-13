@@ -82,6 +82,30 @@ Story files and specs use `[ ]`/`[x]` checkboxes (GitHub renders these interacti
      Example:
      - Build + test: `xcodebuild -quiet -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' build test 2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40`
      - One test file: `npx vitest run <file> --reporter=dot`
+
+     Apple projects with a slow UI-test plan: name each of these when the project has it, so
+     each story can run only its own screens and the whole app runs once, before a release
+     (skills/story-flywheel/final-cycle.md). An entry you leave out is reported `n/a`, not guessed.
+     - Targeted: `xcodebuild -quiet … test -only-testing:<Target>/<Suite> 2>&1 | tee .leanwheel/logs/targeted.log | tail -n 40`
+     - Story run: the whole unit target plus the story's flows, `-only-testing:` each → `.leanwheel/logs/story-run.log`
+     - Screen audit, filtered to named screens (epic's end): `<command>`
+     - Full plan (clean, unfiltered; before a release): `… clean build test 2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40`
+     - Log scorer: `scripts/<score-log>.sh .leanwheel/logs/build-test.log`  (prints one green token)
+     - Matrix (before a release): `<command>`
+     - Release guard: `<Release build + guard command>`
+     - Pin reset: `<script that rewrites every pinned count from a fresh log>`  (never edit pins by hand)
+-->
+
+## Probe
+
+<!-- One zero-token command that proves the environment can run the gate at all — exits 0 when
+     the toolchain, device, or service the Build & Test Gate needs is reachable. The flywheels
+     run it before each dev spawn and dev-story re-runs it on an unexplained red: a failing
+     probe is an environment fault (pause), never a story failure (DD-80). Omit the section
+     and nothing probes. Examples:
+     - Apple: `scripts/sim.sh doctor`
+     - Web: `node -e 'process.exit(0)' && curl -sf localhost:3000/health`
+     - Python: `uv run python -c 'import app'`
 -->
 
 ---

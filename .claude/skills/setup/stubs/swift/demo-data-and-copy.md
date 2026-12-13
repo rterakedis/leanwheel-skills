@@ -50,6 +50,10 @@ often.
   carry reputational risk on top of privacy risk. **No churches or named institutions** — high
   collision rate with real bodies. A third-party **brand** implies an association nobody
   granted. Generic payees (`City Utilities`) name a *kind* of vendor and are fine.
+- **Search the bare name** — the coined street or company name on its own, no city, no
+  suffix, no quoted full phrase. `"Xyz Ln" Springfield` only proves the name is absent
+  *there*: one vetted street turned out to be a real road in another state, and a coined
+  surname came back as a real person (DD-87).
 - **"Verified by the owner" in a story doc is not verification.** A record that a check was done
   is not the check. Run the search yourself and cite it.
 

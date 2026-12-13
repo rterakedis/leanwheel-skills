@@ -1,0 +1,9 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Hello" : {
+      "comment" : "Greeting on the first screen"
+    }
+  },
+  "version" : "1.1"
+}

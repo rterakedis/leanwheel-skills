@@ -1,6 +1,6 @@
 ---
 name: epic-archive
-description: Composable operations that keep docs/epics.md from growing without bound — collapse a closed epic's story detail to a summary row, and cut a shipped release into an archive file. Called by /retrospective. Directly invocable as /epic-archive.
+description: Composable operations that keep docs/epics.md from growing without bound — collapse a closed epic's story detail to a summary row, move its files to docs/epics/completed/ after the retro, and cut a shipped release into an archive file. Called by /retrospective. Directly invocable as /epic-archive.
 ---
 
 # Epic Archive (Composable)
@@ -8,11 +8,12 @@ description: Composable operations that keep docs/epics.md from growing without 
 `docs/epics.md` is read in full many times over a project's life, and every shipped story's body there duplicates its story file in `docs/epics/{N}-{M}-{slug}.md` (DD-55). This skill removes that duplication in two layers:
 
 - **CONDENSE** — at epic close, collapse the epic's per-story bodies to one summary row each. Bounds growth *within* a release.
+- **MOVE-COMPLETED** — once the retro exists, `git mv` every file of the epic into `docs/epics/completed/` and rewrite the links. Bounds the active `docs/epics/` directory.
 - **CUT-RELEASE** — at a phase/release boundary, move the whole active `docs/epics.md` into `docs/epics/releases/` and seed a fresh one for the next phase.
 
 **Iron rule — condensing is not deleting.** Every collapsed story keeps its id, title, status, and a link to its story file. A story with no file, or a file that is not `status: done`, is **never** collapsed.
 
-Both ops are cheap structured edits over one file — no subagent — and idempotent: re-running no-ops.
+All three ops are cheap structured edits — no subagent — and idempotent: re-running no-ops.
 
 Directly invocable: `/epic-archive` — report which epics are collapsible and whether a release cut is available, then offer to run them. Also called as a composable step by `/retrospective`.
 
@@ -47,7 +48,7 @@ Called by: `retrospective` (after the deferred sweep, before the retro stamp). A
 
 ### Step 1 — Eligibility (deterministic, per story)
 
-For each `### Story {N}.{M}` under `## Epic {N}` in `docs/epics.md`, resolve its story file `docs/epics/{N}-{M}-*.md` and read the **frontmatter** `status:`:
+For each `### Story {N}.{M}` under `## Epic {N}` in `docs/epics.md`, resolve its story file `docs/epics/{,completed/}{N}-{M}-*.md` and read the **frontmatter** `status:`:
 
 | Story state | Action |
 |---|---|
@@ -103,6 +104,24 @@ Saved: ~{lines_before − lines_after} lines in docs/epics.md
 ```
 
 Idempotent: an already-collapsed epic reports `already condensed` and changes nothing.
+
+---
+
+## MOVE-COMPLETED
+
+Input: `epic_num`. Called by: `retrospective` (after the retro stamp). Also runnable directly — e.g. to file away epics closed before this op existed.
+
+**Precondition:** `docs/epics.md` carries `<!-- retro: epic {N} … -->` and `docs/epics/epic-{N}-retro-*.md` exists. Otherwise report `Epic {N}: no retro yet — nothing moved` and stop.
+
+1. **Move** every file of the epic — story files, context cache, test plan, retro:
+   ```bash
+   mkdir -p docs/epics/completed
+   for f in docs/epics/{N}-*.md docs/epics/epic-{N}-*.md; do [ -e "$f" ] && git mv "$f" docs/epics/completed/; done
+   ```
+2. **Rewrite links.** For each moved name, `grep -rlF "epics/{name}" --include='*.md' . --exclude-dir=.git --exclude-dir=node_modules` and point each hit at `epics/completed/{name}` (`docs/epics.md` summary rows, the deferred log's paths, other docs). Inside a moved file, re-resolve each relative link from its new directory (`../prd.md` → `../../prd.md`; links between the epic's own files are unchanged).
+3. **Verify (zero-token):** no reference to a moved name remains without `completed/`; any hit is fixed before reporting.
+
+Report: `MOVED Epic {N}: {k} files → docs/epics/completed/, {r} links rewritten in {f} files` (or `already moved`).
 
 ---
 
@@ -192,8 +211,8 @@ Next: `/spec` prd update for the new phase scope, then `/epics`, then `/check-re
 ## Rules
 
 - **Never collapse a story that isn't `status: done` with a file on disk.** `create-story` finds the next story by looking for an epics.md entry with no story file, and `check-readiness` validates upcoming work from these bodies.
-- **Never move story files.** Done stories stay in `docs/epics/`; moving them would make `create-story`'s "no file" glob recreate them. `status: done` in the frontmatter is the machine-readable signal.
-- **Never touch `docs/epics/epic-{N}-context.md`, retros, test plans, or story files.** This skill edits `docs/epics.md` only (plus the release archive it creates).
+- **Files move only by MOVE-COMPLETED, after the retro (DD-87).** Anything that resolves an epic's story, context, test-plan or retro file looks in both `docs/epics/` and `docs/epics/completed/` (`docs/epics/{,completed/}{N}-*.md`), so a moved story is never taken for an unbuilt one. `status: done` in the frontmatter stays the machine-readable signal.
+- **CONDENSE and CUT-RELEASE edit `docs/epics.md` only** (plus the release archive); MOVE-COMPLETED moves files and rewrites links, nothing else.
 - **Never renumber** epics, stories, or FRs.
 - Both ops are idempotent and safe to re-run.
 - **Never run CUT-RELEASE implicitly** — it always takes an explicit user go-ahead.

@@ -124,6 +124,42 @@ genuinely unreferenced, but check whether the string **moved** rather than died 
 
 ---
 
+## A green `xcodebuild` leaves the String Catalog stale
+
+`xcodebuild` **extracts** strings (`.stringsdata`) but never **merges** them into an `.xcstrings`
+catalog. A build inside the Xcode IDE does, and so does `xcrun xcstringstool sync`. A plain
+`xcodebuild` run does neither, so a new key or an edited translator `comment:` compiles, tests
+green, passes review, and merges with a catalog that does not contain it. The drift surfaces
+later as an unexplained `Localizable.xcstrings` diff in the main checkout — after someone
+opens the project in Xcode.
+
+Nothing in the build log says so. The catalog is a build *output*, and the tool that writes it
+was never run.
+
+**Do:** before a PR that touches a user-facing string, run `/sync-string-catalog`
+(`python3 scripts/xcode-catalog-sync.py`; `--check` reports without writing). It builds
+**this checkout** with `xcodebuild` and merges the strings with `xcrun xcstringstool sync` — no Xcode window, no
+approval prompt — then lists the added / removed / changed keys against HEAD. Review the list,
+then commit the catalog on the branch. Only when an Info.plist string changed does it fall back
+to the running Xcode (MCP server, `xcrun mcpbridge`), which asks the operator to approve
+(DD-86).
+
+**Don't:**
+- **Hand-edit keys into the catalog.** That is how the drift starts, and Xcode re-sorts
+  hand-inserted keys on its next build — a second surprise diff.
+- **Open `main`'s project to "sync"** — that rewrites `main`'s catalog from `main`'s strings.
+  Open the worktree's own `.xcodeproj`.
+- **Treat "could not run" as a pass.** The script exits 2 (build failed, or the Xcode
+  fallback was needed and not approved) and prints `CATALOG: unavailable`; a gate records that
+  as blocked, never green.
+- **Run `xcstringstool sync` on `InfoPlist.xcstrings`.** No `.stringsdata` carries the
+  Info.plist keys, so it deletes them all; that catalog follows the built Info.plist.
+
+The sync leaves an in-sync catalog byte-identical, so "in sync" is a real answer. Mechanism
+notes: `skills/sync-string-catalog/reference.md`.
+
+---
+
 ## File auto-discovery covers Swift, not resources
 
 With synchronized folder groups, a new `.swift` file in the right directory is compiled with no
@@ -131,3 +167,15 @@ project edit. Non-Swift resources — `.xcstrings`, `.json`, `.storekit`, asset 
 still need adding to **Copy Bundle Resources** by hand. A resource that is present on disk,
 committed, and simply not in the bundle fails at runtime with "file not found" for a file you
 can see.
+
+---
+
+## A release guard's search must read its input to the end
+
+A release guard greps a Release binary's `strings` for DEBUG-only text and fails when it finds
+one. Under `set -o pipefail`, `printf '%s' "$text" | grep -q …` or `… | awk '… exit'` is a
+fail-open: the reader exits at its first hit, the writer dies of SIGPIPE on a large `strings`
+output, the pipeline reports failure, and a real leak reads as "not found" and the guard
+prints OK. Feed the text as a here-string (`grep -q … <<<"$text"`) or let the reader consume
+all input. Plant a leak near the top of a large input in the guard's self-test so the case
+stays covered.

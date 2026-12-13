@@ -1,13 +1,13 @@
 ---
 name: status
-description: Show current epic and story progress via GitHub milestones and issues. Use when the user says "status", "sprint status", or "show progress".
+description: Shows a progress dashboard of epics and stories from GitHub milestones and issues, with status icons, overall completion, and the recommended next command. Use to check where the sprint stands, or when the user says "status", "sprint status", or "show progress".
 ---
 
 # Status Skill
 
 **Goal:** Show epic/story progress via GitHub.
 
-Activation: Check auth (`gh auth status`, `gh repo view`). If fails: show story Status fields from `docs/epics/`.
+Activation: Check auth (`gh auth status`, `gh repo view`). If fails: show story Status fields from `docs/epics/` and `docs/epics/completed/`.
 
 1. Fetch milestones: `gh api repos/.../milestones --jq 'sort_by(.number) | ...'`. If none: "Run `/create-story`."
 2. Fetch all issues: `gh issue list --state all --limit 200 --json number,title,labels,milestone,state --jq 'sort_by(...)'`

@@ -60,11 +60,11 @@ Input: a story file path (and its `{epic}.{story}`).
    a `type: command` case to `docs/evals/epic-{epic}.md`:
    - Prefer the project's existing test command with a filter to the new test(s)
      (`swift test --filter X`, `pytest -k x`, `npm test -- -t "x"`, `go test -run X`).
-   - **Exception — runners that boot a Simulator** (`xcodebuild … test`): use the
-     **same unfiltered suite command** for every case, with a per-case
-     `output-contains:` needle on the test/suite name. RUN batches identical
-     commands into one launch; per-case filtered invocations cost one Simulator
-     launch each and exhaust it on a long run.
+   - **Exception — runners that boot a Simulator** (`xcodebuild … test`): use **one
+     filtered command shared by all of the story's cases** (`-only-testing:` for each
+     suite and flow they need), with a per-case `output-contains:` needle on the
+     test/suite name. RUN batches identical commands into one launch; a filter per
+     case costs one launch each, and the unfiltered suite costs a full plan (DD-89).
    - If the AC is an HTTP/CLI behavior, a `curl`/CLI invocation with
      `output-contains:` is fine.
    - **A needle containing a quote must escape it as `\"`.** Swift Testing prints
@@ -82,6 +82,10 @@ Input: a story file path (and its `{epic}.{story}`).
    needle so it can only match the intended target: a generic summary line
    (`output-contains:"Test run with"`) matches whichever target printed first and
    passes while the target you care about is red.
+2c. **Assert membership or count, not position**, in any list a later story can add to
+   (release-guard lists, route tables, registries): "contains X", "N entries", never
+   "X is first/last" — the next merge that adds a row breaks a positional case (DD-87).
+   Assert order only when the order is the behaviour under test.
 3. Only when an AC is **inherently non-deterministic** (LLM output quality, "reads
    naturally", visual judgment not covered by design-verify) add a `type: judge`
    case — and note in your report that it carries per-run token cost.
@@ -92,7 +96,7 @@ Input: a story file path (and its `{epic}.{story}`).
 
 Report: `N command cases, M judge cases appended to docs/evals/epic-{epic}.md`.
 
-### RUN — execute the regression net (called by dev-story Build & Test Gate, code-review Verify-green, or `/evals`)
+### RUN — execute the regression net (called by dev-story Build & Test Gate, code-review Verify-green, the flywheels' final cycle and epic boundary, or `/evals`)
 
 **RUN is a script, not a model pass.** Collection, batching, assertion and reporting all
 live in `scripts/evals.sh`:
@@ -133,6 +137,22 @@ What the script guarantees, so no skill has to restate it:
 
 A failing `command` case is a **regression**: surface it exactly like a red Build & Test
 Gate — the caller must fix and re-run or HALT, never proceed over red.
+
+**How often, on Swift / Apple projects (DD-89).** A case there that shares the unfiltered
+suite command turns one RUN into one full test plan — tens of minutes to hours. Give a
+story's cases one shared filtered `run:` (BUILD, step 2). The cadence is:
+
+| When | Scope | Command |
+|---|---|---|
+| dev-story, code-review | only the cases that phase added, enabled or touched | `--case {id}` |
+| the story's final cycle (`skills/story-flywheel/final-cycle.md`) | this story's cases | `--case {epic}.{story}` |
+| the epic boundary | the epic's cases, once; one whose `run:` is the unfiltered suite is named and left for the release | `--epic {n}`, or `--case` per filtered case |
+| before a release | the full cumulative set | no scope flag |
+
+A regression in an earlier story's case therefore shows at the epic boundary, and in an earlier
+epic's case before the release — accepted, because the alternative is hours per story on
+unchanged code. Every other stack keeps `--epic {n}` in dev-story and code-review:
+its RUN costs seconds.
 
 **Judge cases.** The script counts `type: judge` cases and reports them skipped; judging
 needs a model. Run them only when requested (`/evals --judge`, or a caller passing

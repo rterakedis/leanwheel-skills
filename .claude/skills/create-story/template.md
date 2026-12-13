@@ -77,6 +77,11 @@ so that {benefit}.
 - **Required states:** {surface → empty / loading / error specs}
 - **Reuse (do not recreate):** {components from docs/ux/components-built.md}
 - **Platform checklist:** {applicable HIG / web guardrail items}
+- **Visual reference:** {mockup/wireframe path + frame — updated by Task N | none}
+
+### New Strings
+*Every user-facing string this story adds or changes, verbatim — approved by the owner as one batch when the story is written. Use exactly these; a string the build needs that is not here goes back to the owner.*
+- "{text}" — {where it shows}
 
 ### Prior Story Context
 *What earlier stories established that this story must not break:*

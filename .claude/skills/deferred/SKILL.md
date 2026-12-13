@@ -7,7 +7,7 @@ description: Composable deferred-item operations. Called by other skills when a 
 
 Composable operations for deferring findings → auto-scheduling as stories. Other skills call LOG-AND-SCHEDULE; user never manages queue.
 
-Directly invocable: `/deferred` — show log and linked story status.
+Directly invocable: `/deferred` — show log and linked story status. A branch logs items unnumbered; numbers are assigned at merge (**NUMBER**).
 
 ---
 
@@ -36,12 +36,24 @@ Called by: code-review/correct-course/investigate/quick-dev when triaging defer 
 **Gate — reject anything that meets the `[Fix-Now]` bar.** Before logging, test the item against `code-review` → Step 4's `fix-now` ceiling (≤ ~10 lines in one file adjacent to the diff under review, provably safe, no new dependency/schema/public-API/user-visible-copy change, one commit line). If it clears all four, do **not** log it: return `fix-now — not logged` and tell the caller to apply it in this pass. The log's value is proportional to its signal, and a two-line fix sitting in it costs more to schedule than to make.
 
 Steps:
-1. Get next ID from last row of `docs/deferred-items.md` (or D-1 if new).
+1. **ID — numbered only on the default branch.** On the default branch (`main`): next ID after the highest row of `docs/deferred-items.md` (or D-1). On any other branch: the placeholder `D-new-{story}-{k}` (`{story}` = story id, or the spec/branch slug; `{k}` = 1, 2… within this branch), used everywhere the ID goes below. Never take "the next number" on a branch — two branches take the same one (DD-87). **NUMBER** replaces it at merge.
 2. Call **SCHEDULE** (which tries **SLOT-INTO-BACKLOG** first, falls back to new remediation story).
 3. Append row to `docs/deferred-items.md`, noting "slotted as AC" or "new remediation" in Scheduled As.
 4. In source file, mark `[x] [Defer]` with D-ID + story number.
 
-Return: D-ID and story assigned (with slot/new distinction).
+Return: D-ID (or placeholder) and story assigned (with slot/new distinction).
+
+---
+
+## NUMBER (at merge)
+
+Run on the default branch after a merge that brought in placeholders. Idempotent: none → no-op.
+
+1. `grep -rhoE 'D-new-[A-Za-z0-9._-]+-[0-9]+' docs/ | awk '!s[$0]++'` — placeholders in first-seen order; take them in `docs/deferred-items.md` row order.
+2. Give each the next ID after the highest numbered row, and replace that exact token in every file under `docs/` that holds it (row, `[Defer]` marker, slotted AC).
+3. Commit `deferred: number D-{a}…D-{b}`; report the mapping.
+
+**Who runs it:** the flywheel orchestrator right after it merges a story (or the epic branch, epic-flywheel → squash-merge.md); for a merge made anywhere else (GitHub UI, a standalone run), the next `/deferred` on the default branch, and the epic boundary's deferred sweep. A merge of two branches' rows into `docs/deferred-items.md` conflicts only textually — keep both sides' rows.
 
 ---
 
@@ -100,4 +112,4 @@ quick-dev: deferred findings → title, detail, spec path.
 
 ## VIEW (`/deferred`)
 
-Read `docs/deferred-items.md`. If empty: "No deferred items." Otherwise: display table + note which scheduled stories are not started vs. completed/removed.
+On the default branch, run **NUMBER** first. Read `docs/deferred-items.md`. If empty: "No deferred items." Otherwise: display table + note which scheduled stories are not started vs. completed/removed.

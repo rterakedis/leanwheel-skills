@@ -104,6 +104,16 @@ string.
 
 ---
 
+## A plain `xcodebuild` never updates the catalog
+
+`xcodebuild` never writes `.xcstrings`; a new key or a changed `comment:` reaches the catalog
+only through a merge step (`xcstringstool sync`, or an Xcode IDE build — DD-86). Before a PR
+that touches strings, run `/sync-string-catalog` and commit the catalog on the branch. Never
+hand-insert keys to close the gap — mechanism and footguns in `xcode-footguns.md` → *A green `xcodebuild` leaves the
+String Catalog stale*.
+
+---
+
 ## Two mechanical notes
 
 - **Catalog tests read the source JSON, not the bundle.** `Localizable.xcstrings` compiles to a

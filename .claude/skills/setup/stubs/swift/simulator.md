@@ -56,7 +56,11 @@ whatever is missing.
 
 Config is derived once into `.leanwheel/sim.json` (scheme, bundle id, URL scheme, UI
 test target, devices, inferred permissions). Delete that file to re-derive. Edit
-`devices` there to target different simulators.
+`devices` there to target different simulators, or export `SIM_DEVICE_IPHONE` /
+`SIM_DEVICE_IPAD` (or pass `--device`) so a second stream's session drives its own simulator;
+every run prints the device it uses first. Add `"routes": ["today", ...]` (the app's route
+names) and `sim.sh` refuses an unknown `--route` instead of capturing the root screen; each
+`flow <Name>` writes its own `flow-<name>.log`.
 
 **`.leanwheel/sim.json` is committed** — every value in it is project-scoped, never
 machine-scoped. The container path is stored relative to the repo root and the build
@@ -173,8 +177,9 @@ Defaults: `light,dark` × `large,accessibility-extra-large` × `iphone`. Overrid
 flag for the whole invocation, never a fourth matrix axis — a landscape set is one
 more invocation, exactly like a different route.
 
-Consumed by `/design-verify`, which compares the captures against the story's Design
-Contract. The accessibility-XL column is not decoration — truncation and
+Consumed by `/design-verify`. A story captures only its own screens with `--devices iphone
+--appearances light --sizes large`; the defaults above are for the epic's audit. There, the
+accessibility-XL column is not decoration — truncation and
 pushed-off-screen controls live there and nowhere else.
 
 **`--assetcapture` (implied by `--store`).** Passes `--assetcapture` to the app so every
@@ -459,6 +464,20 @@ runtime carries the same device names, and name-only resolution takes whichever 
 first — silently running every build, capture and flow against the wrong OS. See `runtime`
 above.
 
+### An iPad simulator stops following rotation
+
+After SpringBoard crashes inside XCTest's automation support, the device can stop following
+orientation changes: rotation flows fail and captures stay in one orientation, on a device that
+otherwise boots and runs. Restart only its event service, which keeps the device's state (no
+shutdown, no erase):
+
+```bash
+xcrun simctl spawn "$UDID" launchctl stop com.apple.backboardd   # launchd restarts it
+```
+
+Run by the orchestrator only; a story's agents report the fault instead (DD-87). Observed on
+two iPad simulators in one epic; the fix held both times.
+
 ### Grant privacy before `xcodebuild test`, or the run hangs
 
 **A simulator you just created has no TCC grants, and `xcodebuild test` applies none.** The run
@@ -520,10 +539,26 @@ Unit suites run in seconds; a serial XCUITest plan runs in tens of minutes and i
 >99% of a full plan's wall clock. Scale the gate to the diff:
 
 - **Unit suite — always**, every iteration. Nothing is fast enough to justify skipping it.
-- **UI flows — only those the diff touches** (`-only-testing:<Target>/<Flow>`).
-- **Full plan — once, at the epic boundary**, when every story is dev-complete.
+- **UI flows — only those of the screens the story built or changed**
+  (`-only-testing:<Target>/<Flow>`), on the primary device at the default appearance.
+- **Full plan — once, before a release.** Never per story, per phase or per epic. *(Amended,
+  DD-89: DD-84 had made this bullet once per story before handoff, again in the story's final
+  cycle, and again at the epic boundary. One project's plan then grew past four hours.)*
+- **Dark mode, accessibility sizes, other devices — once per epic,** over that epic's screens
+  only, after its last story. List every breakage, fix them all at once, re-run only the
+  screens that broke.
+- **An audit walk that visits every screen must take a filter.** A contrast or accessibility
+  flow over a list of screens costs more with every story. Give it a screen-name filter
+  from the start. A story adds its screen to the list and does not run the walk; adding the
+  screen does not make the walk a "touched" flow. Two such walks were 107 of one story's 133
+  verification minutes.
 - **Exception:** a diff touching shared test infrastructure or a bootstrap path every flow
-  exercises — then the related flows *are* all of them; run one full plan at that story's end.
+  exercises adds the 2–4 smoke flows, not the full plan.
+- **A reviewer proves a log before trusting it, and trusts it before re-running it:** it covers
+  the unit target and the story's flows, it is green, and no source file changed since.
+- **Pinned counts** (test totals, suite lists, matrix cells the scorer compares against) are
+  rewritten by one reset script from a fresh log, never by hand. Two branches hand-bumping the
+  same number is a merge conflict every time, and resolving it by hand is a guess.
 
 **Controlled-experiment evidence beats N green runs.** Sabotaging the fix, watching the specific
 test go red naming the item it guards, restoring, and watching it go green costs one targeted

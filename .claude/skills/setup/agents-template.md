@@ -23,6 +23,7 @@ All documentation lives in `docs/`. Write to the right folder — never create a
 | `docs/prd.md` | Product requirements | What the product does and why — managed by `/prd` skill |
 | `docs/architecture.md` | Technical decisions | Stack, patterns, conventions — managed by `/architecture` skill |
 | `docs/epics.md` | Feature roadmap | Epics and stories — managed by `/epics` skill |
+| `docs/epics/completed/` | Closed epics | Every file of an epic once its retro exists — moved there, links rewritten, by `/retrospective` (epic-archive MOVE-COMPLETED) |
 
 **Rules:**
 - If a `docs/` subfolder doesn't exist for what you need, ask before creating a new one.

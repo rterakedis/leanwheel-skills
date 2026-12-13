@@ -110,6 +110,16 @@ if [ "$BASE" != "HEAD" ]; then
   for f in ${TRACKED[@]+"${TRACKED[@]}"}; do git checkout --quiet "$BASE" -- "$f" 2>/dev/null || rm -f "$f"; done
 fi
 
+# Remove the folders that moving the fix aside emptied (DD-85): an empty folder is not the
+# reverted state. An empty `AppIcon.icon/` made actool fail, so the gate went red on a build
+# error instead of the named test. Only a moved file's own parents are tried, deepest first, and
+# `rmdir` refuses a folder that still holds anything (a kept test, an ignored file). `restore`
+# recreates each one with the files it moves back (`mkdir -p`).
+for f in ${UNTRACKED[@]+"${UNTRACKED[@]}"}; do
+  d="$(dirname "$f")"
+  while [ "$d" != "." ] && [ "$d" != "/" ] && rmdir "$d" 2>/dev/null; do d="$(dirname "$d")"; done
+done
+
 echo "sabotage: RED run → ${CMD[*]}"
 RED_OUT="$("${CMD[@]}" 2>&1)"; RED_RC=$?
 restore; trap - EXIT

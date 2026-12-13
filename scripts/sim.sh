@@ -55,6 +55,14 @@
 # safe to commit; delete it to re-derive. Artifacts land in .leanwheel/sim/, which
 # self-ignores via its own .gitignore.
 #
+# Devices: `iphone` / `ipad` resolve through "devices" in sim.json. Another stream (or session)
+# on the same machine overrides them with SIM_DEVICE_IPHONE / SIM_DEVICE_IPAD, or per command
+# with --device <name>; every run prints `sim: device: <name> (<udid>)` first (DD-85).
+# Routes: an optional "routes": ["name", ...] list in sim.json is the route table. When present,
+# an unknown --route (launch, shots, dump) fails naming the known routes instead of capturing
+# the app's root screen and exiting 0; when absent the run says the route was not checked.
+# Each `flow <Name>` writes its own log, .leanwheel/sim/flow-<name>.log.
+#
 # Degrades loudly, never silently: every failure prints the cause and the fix.
 
 set -euo pipefail
@@ -301,8 +309,8 @@ resolve_device() {
   # resolve_device <iphone|ipad|exact device name> -> UDID
   local key="$1" name
   case "$key" in
-    iphone) name=$(cfg devices.iphone) ;;
-    ipad)   name=$(cfg devices.ipad) ;;
+    iphone) name="${SIM_DEVICE_IPHONE:-$(cfg devices.iphone)}" ;;
+    ipad)   name="${SIM_DEVICE_IPAD:-$(cfg devices.ipad)}" ;;
     # Store classes read from store_devices, added by derive_config alongside devices.
     # An older sim.json predates the key — fall back to the App Store Connect default
     # (which is exactly what derive_config would have written) rather than failing, and
@@ -385,6 +393,10 @@ resolve_device() {
   fi
 
   udid=$(printf '%s\n' "$matches" | head -1 | cut -f2)
+  # Say which device this run drives, on stderr (stdout is the UDID). Two streams sharing a
+  # machine each export their own SIM_DEVICE_*; a run that silently used the other stream's
+  # simulator (DD-85) now names its device in the first lines of its output.
+  note "device: $name ($udid)"
   echo "$udid"
 }
 
@@ -744,7 +756,7 @@ EOF
 
   local udid
   udid=$(resolve_device "${1:-iphone}")
-  echo "Device:      $(cfg devices.iphone) ($udid)"
+  echo "Device:      ${SIM_DEVICE_IPHONE:-$(cfg devices.iphone)} ($udid)"
   echo "Artifacts:   $ART_DIR"
 }
 
@@ -781,6 +793,33 @@ cmd_install() {
   build_and_install "$udid"
 }
 
+known_routes() {
+  # known_routes — the route names, one per line, from the "routes" array in .leanwheel/sim.json
+  # (the app's route table, mirrored there by the project). Returns 1 when sim.json has no
+  # "routes" key, so the caller can say the check could not run instead of passing silently.
+  local i=0 r
+  plutil -extract routes raw -o - "$CONFIG" >/dev/null 2>&1 || return 1
+  while r=$(plutil -extract "routes.$i" raw -o - "$CONFIG" 2>/dev/null); do
+    printf '%s\n' "$r"; i=$((i + 1))
+  done
+}
+
+validate_route() {
+  # validate_route <route> — returns when the route is in the table; else dies naming the known
+  # routes. REGRESSION GUARD (DD-85): an unknown --route is not an error to the app — it opens
+  # its root, the run captures the WRONG screen and exits 0. Full URLs (scheme://...) pass
+  # through. No "routes" key in sim.json = the check cannot run: say so, never imply it passed.
+  local routes
+  case "$1" in *://*) return 0 ;; esac
+  if ! routes=$(known_routes) || [ -z "$routes" ]; then
+    note "route '$1' not checked - no \"routes\" list in $CONFIG (add the app's route names to get a typo'd --route refused instead of capturing the root screen)"
+    return 0
+  fi
+  grep -qxF -- "$1" <<<"$routes" && return 0
+  die "--route '$1' names no route in the route table, so the app would open its root and the run
+  would capture the wrong screen. Known routes: $(echo $routes | sed 's/ /, /g')"
+}
+
 cmd_open() {
   ensure_config
   local route="${1:-}" udid
@@ -808,6 +847,7 @@ cmd_launch() {
       *) die "unknown option for launch: $1" ;;
     esac
   done
+  [ -z "$route" ] || validate_route "$route"
   local udid; udid=$(resolve_device "$device")
   boot_device "$udid" "$fresh"
   launch_app "$udid" "$seed" "$uitest" "$reset" "$route" "$orientation" "$locale"
@@ -842,6 +882,9 @@ cmd_shots() {
       *) die "unknown option for shots: $1" ;;
     esac
   done
+
+  # Before any device is touched: an unknown route would capture the root screen and exit 0.
+  [ -z "$route" ] || validate_route "$route"
 
   local out_dir count=0
 
@@ -930,6 +973,7 @@ cmd_dump() {
     esac
   done
 
+  [ -z "$route" ] || validate_route "$route"
   local udid flag container scheme bundle_out
   udid=$(resolve_device "$device")
   flag=$(cfg container_flag); container=$(container_path); scheme=$(cfg scheme)
@@ -992,6 +1036,9 @@ cmd_flow() {
   flag=$(cfg container_flag); container=$(container_path); scheme=$(cfg scheme)
   bundle_out="$RESULTS_DIR/${name}Flow.xcresult"
   out_dir="$SHOTS_DIR/flow-$(echo "$name" | tr '[:upper:]' '[:lower:]')"
+  # One log per flow (DD-85): a single flow.log was overwritten by each run, so a five-flow
+  # pass kept only the last flow's log. `sim.sh clean` removes them with the other *.log.
+  local flow_log="$ART_DIR/flow-$(echo "$name" | tr '[:upper:]' '[:lower:]').log"
   rm -rf "$bundle_out" "$out_dir"
   boot_device "$udid"
 
@@ -1003,9 +1050,9 @@ cmd_flow() {
     -destination "platform=iOS Simulator,id=$udid" \
     -only-testing:"$uitest/${name}Flow" \
     -resultBundlePath "$bundle_out" \
-    test >"$ART_DIR/flow.log" 2>&1 || {
-      echo "sim: flow ${name}Flow FAILED. Last 40 lines of $ART_DIR/flow.log:" >&2
-      tail -40 "$ART_DIR/flow.log" >&2
+    test >"$flow_log" 2>&1 || {
+      echo "sim: flow ${name}Flow FAILED. Last 40 lines of $flow_log:" >&2
+      tail -40 "$flow_log" >&2
       # Still export what was captured — the screenshots up to the failure are
       # usually the fastest way to see what went wrong.
       mkdir -p "$out_dir"
@@ -1019,7 +1066,7 @@ cmd_flow() {
     || die "flow passed but attachments could not be exported from $bundle_out"
   [ "$SHOT_MAX_PX" = native ] || \
     for f in "$out_dir"/*.png; do [ -f "$f" ] && sips -Z "$SHOT_MAX_PX" "$f" >/dev/null 2>&1 || true; done
-  echo "${name}Flow green -> $out_dir"
+  echo "${name}Flow green -> $out_dir (log: $flow_log)"
   ls "$out_dir"
 }
 

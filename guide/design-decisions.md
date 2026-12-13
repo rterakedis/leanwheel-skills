@@ -11,7 +11,7 @@ Not to be confused with a user project's `docs/project/decisions.md` (owned by t
 ## Contents
 
 - Principles: DD-01 verifiable artifacts over guardrails · DD-02 contract vs conduct · DD-03 fail loudly
-- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam
+- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam · DD-84 one full verification cycle per story on Swift · DD-89 a story verifies its own screens, the epic's screens are audited once
 - Orchestration: DD-20 subagent routing · DD-73 effort pinned per runner · DD-75 the author never reviews its own diff · DD-21 non-return rule · DD-22 orchestrator-owned tracking · DD-23 epic-context cache gate · DD-24 docs-sync audiences · DD-25 boundary merge
 - Testing & test plans: DD-30 manual pass at the epic boundary · DD-31 TESTING PLAN split + subtract · DD-32 plan-defect kind · DD-33 done stories immutable · DD-34 testability foundation · DD-35 flow tiering · DD-36 e2e backfill
 - Simulator automation: DD-40 sim.sh + route navigation · DD-41 silent-failure guards · DD-42 orientation · DD-43 store preset · DD-44 sim.json committed · DD-45 release parity for store captures · DD-46 vendored-script drift is reported, never silent · DD-47 runtime pin + ambiguity guard
@@ -1000,3 +1000,593 @@ key) and output-only `AVAudioEngine` dropped from the purpose table, and the fil
 narrowed from bare `creationDate`/`modificationDate` (which matched every Core Data attribute of
 that name) to the `FileAttributeKey` / `URLResourceKey` / `stat` family. The CloudKit
 no-`initializeCloudKitSchema` check, previously prose in `checks-cloudkit.md`, is now a finding.
+
+### DD-80 — Review patches get an independent reader; an environment fault is not a story failure
+
+**Context.** An October 2026 pass over upstream (`guide/comparison.md` → *Upstream state as of
+October 2026*) surfaced four review-loop ideas. Checked against the skills, two were real holes
+and two were cheap hygiene; all four are stack-agnostic.
+
+**Hole 1 — patch code had no reviewer.** `lw-story-reviewer` auto-patches findings, then only
+the build re-runs. By DD-75's own argument, code verified by its author's reading alone is not
+reviewed — and the reviewer is the author of its patches. Fix: `code-review` emits
+`FOLLOW-UP REVIEW: yes|no` as **arithmetic** over the applied patches and fix-nows (any HIGH,
+or `3 × MEDIUM + LOW ≥ 5`), records `PATCH BASE` (a `git write-tree` taken before the first
+patch), and the flywheels spawn one more reviewer on `git diff {PATCH BASE}` only. One round;
+the follow-up never scores a follow-up. A formula rather than a judgment so the extra spawn is
+predictable and auditable from the report.
+
+**Hole 2 — simulator-busy counted as a broken story.** The Build & Test Gate's three-red
+escalation, `bt_iterations`, and the flywheel HALT all treated "device unavailable" the same as
+a failing test, so an environment hiccup inflated the model-routing metric (DD-20) and burned a
+human checkpoint. Fix: a run that names no compile error or test — or whose `## Probe` fails on
+re-run — records `blocked` (a status `ledger.sh` already had), does not count toward the three,
+and *pauses* rather than HALTs. The probe is a **project-declared command** in CLAUDE.md
+(`## Probe`, beside `## Quiet commands`): Apple projects use `scripts/sim.sh doctor`, web and
+other stacks declare their own, and an absent section means nothing probes. Environment
+signatures are deliberately **not** hard-coded in the skills — the rule is behavioral, so it
+holds for any toolchain.
+
+**Hygiene.** `dismiss` findings used to be dropped from the report entirely — a silent drop a
+reader could not audit; they are now one `[x] [Dismiss] {title} — {reason}` line, and only
+findings with the same claim *and* action merge. Pass C gains an `untested:` finding for a
+behavior change no test in the repo's own suite would catch (never for unreachable states,
+defensive branches, or CI plumbing); the patch is the test, registered via evals → BUILD.
+
+**Paid for in bytes.** All three over-budget skills shrank conduct prose to fit (DD-72);
+`budget-baseline.txt` ratcheted down for two of them.
+
+### DD-81 — The String Catalog follows the code only through an Xcode IDE build; the gate is a script that can say "could not run"
+
+> **Superseded in part by DD-86:** the sync now runs from the command line (`xcstringstool sync`); Xcode via MCP is only the Info.plist fallback. The gate contract, CHECK/SYNC split and exit-2-is-blocked rule stand.
+
+**Context.** On a SwiftUI project, `xcodebuild` extracts strings (`.stringsdata`) but never
+merges them into the `.xcstrings` catalog — only a build inside the Xcode app does. Agents only
+run `xcodebuild`, so a new key or an edited translator comment passed every gate and merged with
+a stale catalog at least twice; the drift surfaced later as an unexplained catalog diff on
+`main`, after a human opened the project in Xcode. Nothing in any build log says so: the catalog
+is a build output whose writer was never run.
+
+**Decision.** Ship the fix as a zero-token script plus a composable skill, not as prose:
+
+- `scripts/xcode-catalog-sync.py` drives Xcode's own MCP server (`xcrun mcpbridge`, Xcode 26.3+)
+  to open **this checkout's** project (a worktree, never `main`'s — that would rewrite `main`'s
+  catalog), build, and diff every git-tracked catalog against HEAD as parsed JSON. Project and
+  catalogs are discovered (`.leanwheel/sim.json` `container`, then filesystem; `git ls-files
+  '*.xcstrings'`) or passed as flags — nothing project-specific is hard-coded. Exit contract:
+  0 in sync · 1 drift under `--check` · 2 could not run. Last stdout line is the `CATALOG:` field.
+- `sync-string-catalog` owns **CHECK** (the gate) and **SYNC** (agent reviews the key list and
+  commits the catalog on the branch). The script never commits — the one step that needs
+  judgment is whether every listed key is explained by the branch's diff.
+- **Both** `/dev-story` (Build & Test Gate 1c) and `/code-review` (Verify green) run CHECK. Dev
+  is where the catalog gets committed with the strings that changed it; review re-runs it
+  independently because the author's run may have been `unavailable`, and a reviewer who skips
+  it on trust re-creates the original hole.
+- **Exit 2 is `blocked` (DD-80), never green.** A machine without Xcode or MCP reports
+  `CATALOG: unavailable — {why}` in the dev/review report and pauses under a flywheel. A missing
+  toolchain turning into a silent pass is exactly the failure mode this entry exists to close.
+
+**Field knowledge baked into the script, measured on Xcode 27.0 (2026-10-30):** every tool but
+`XcodeOpenWorkspace` fails as "not approved" until a project is opened (opening raises the
+prompt; an unanswered prompt ends in a timeout, not a hang); `structuredContent` may be empty, so
+`content[].text` is parsed too; one build is not always enough after a revert, so the script
+builds until two consecutive builds leave every catalog byte-identical (capped at 4); Xcode
+re-sorts hand-inserted keys, so the report separates key-order-only changes from real ones; Xcode
+rewrites the catalog only when extracted strings differ, so "in sync" is a real answer. Recorded
+as `<!-- FIELD -->` in `sync-string-catalog/reference.md`; the footgun lives in the
+`xcode-footguns.md` and `localization.md` stubs and as a tripwire in the Swift guardrails block
+(`v3` → `v4`).
+
+**Rejected.** `xcrun xcstringstool sync` fed from DerivedData, with a `--check` in CI, as the
+primary path: unverified here, and two writers for one file is itself a drift mechanism — any
+difference from the IDE's output (key order included) reproduces the surprise diff on the next
+machine. Documented as a fallback lead, not shipped; revisit only if an Xcode-less CI machine
+must gate on the catalog, and prove byte-identity against an IDE build first.
+
+**Upgrade path.** A project that hand-rolled the same driver before this shipped (hard-coded
+`CATALOG =` / `PROJECT =` constants, a project-local `sync-string-catalog` skill, a Known
+Footguns bullet) is reconciled by `/upgrade-project`: the ancestor script is REFRESH, the local
+skill directory is a DUPLICATE offered for deletion on confirmation, and the project's own
+footgun wording is left alone because the v4 tripwire now carries it.
+
+**Proof.** On a real project with Xcode 27.0: clean tree → exit 0 `in-sync`; planted translator-
+comment edit → exit 1 naming `~ '{key}'`; restored → exit 0; planted key rename → exit 1 naming
+`+`/`-`; restored → exit 0. A gate seen only green is unverified (DD-11).
+
+---
+
+### DD-82 — Apple's App Review help is a primary source; it is appended beside field knowledge, never over it
+
+**Context.** In late 2026 Apple published an App Review help site
+(developer.apple.com/help/app-review/): seventeen articles covering what to put in the Notes
+field, sandbox review of In-App Purchases, device compatibility, the review lifecycle (statuses,
+reply vs resubmit, Bug Fix Submissions, expedite, appeal), removals, and per-guideline reference
+pages for 2.3.3, 4.1, 5.1.1(ii) and 5.1.1(v). Until then most of this was only knowable by being
+rejected, which is why the App Store skills carry it as `<!-- FIELD -->` knowledge (DD-70, DD-78).
+
+**What the comparison found.** Nothing Apple published contradicts a field rule. The eight 2.1
+items, the device recording, "reply rather than resubmit" and the sandbox purchase model are all
+confirmed. Apple's pages are *silent* on the mechanics field knowledge exists for (the 4,000
+character cap, single attachment, `.mov`, hidden location alert, TestFlight's Apple ID, extension
+build numbers, pre-prompt faults, billed-amount hierarchy), so those stay exactly as written.
+
+**Decision.**
+- Gaps are filled where each fact is used: `checks-accounts.md` (guest accounts, no support
+  detour, UGC, subscription billing notice), `checks-storekit.md` above its FIELD section
+  (StoreKit-fetched prices, load-failure state, restriction disclosure), the purpose-string
+  rule and `JUDGE` question in `preflight-facts.tsv` (sentence form, localization, SDK-linked
+  APIs), Step 5 item 7 (Mac / Vision Pro availability, optional hardware), the checklist
+  template, `op-assets.md` (2.3.3 majority-in-use rule) and `op-metadata.md` (4.1: no other
+  app's name or mark in any field).
+- `review-packet.md` is field-derived end to end, so Apple's additions go in one **appended,
+  dated, explicitly non-FIELD section** (demo account per type, expired-subscription account,
+  sign-in code in Notes, demonstration mode, hardware video, documentation by guideline, update
+  notes). Nothing above it changed.
+- New `review-lifecycle.md` holds the after-submission guidance. It is research knowledge, read
+  only when a submission is in review, rejected or removed — the DD-74 branch-file pattern.
+- Two lines were *refined*, not reversed: the demo-account checklist line still says no SMS/2FA
+  and now adds Apple's fallback (a working code in Notes); Step 7b still skips the full packet
+  on updates but always refreshes a "This update" paragraph, because Apple asks for it.
+- `/refresh-swift` Step 4 lists the help site as a source, so the next pass re-reads it.
+
+**Not done.** `meta currency` is not bumped: only the process guidance was re-read, not every
+requirement fact. No new scan rule ids — every change is a message, a question, or a branch-file
+line, so `preflight-scan.sh` is untouched. No lint for the 2.3.3 majority rule: whether a
+screenshot "shows the app in use" is not decidable from a filename.
+
+---
+
+### DD-83 — Skills are held to Anthropic's authoring checklist: aliases don't advertise, descriptions say what and when, the four busiest skills load per branch
+
+**Context.** A review of all 44 skills against Anthropic's skill best-practices page (fetched
+live, Nov 2026). Every hard limit passed (names, description length, third person, under 500
+lines). The misses were about discovery and loading, not correctness.
+
+**Decision.**
+- **Aliases stop competing.** `prd`, `architecture`, `ux`, `product-brief` and `forge-idea` only
+  redirect, but their descriptions still claimed the whole job, with the same trigger words as
+  `spec` and `ideate`. Each now reads "Alias for … kept so the slash command still works", with
+  no trigger phrases.
+- **Descriptions say what the skill produces and the situation it fits**, not only the phrase
+  that invokes it: `dev-story`, `create-story`, `story-flywheel`, `retrospective`, `epics`,
+  `status`, and situational triggers on the two audits. The quoted phrases stay.
+- **`dev-story`, `code-review`, `story-flywheel` and `epic-flywheel` load per branch** (the DD-74
+  pattern). Stack-, UI-, standalone-, fallback- and epic-boundary-only detail moved to sibling
+  files, each linked directly from SKILL.md with its trigger and re-read at that trigger after a
+  compaction. Every canonical contract, gate outcome and cited heading stayed in SKILL.md.
+  Paragraph-lines of 600–970 characters became numbered steps. Sizes: 20.7 → 16.2 KB,
+  19.7 → 16.3 KB, 21.4 → 18.8 KB, 25.5 → 15.7 KB. Both flywheels leave the DD-72 grandfather
+  list; `agents/lw-story-developer.md` is the only file still over budget.
+- **`quick-dev` verifies by running** (cites dev-story's Build & Test Gate rather than restating
+  it); **`discover` names its templates and checks its own output** against the files it
+  describes. `discover` is therefore no longer identical to upstream.
+- The checklist template states current rules instead of past deadlines; reference files over
+  100 lines carry a contents list.
+
+**Not done.** No independent review for `quick-dev`: DD-75's mechanism is bound to a story file
+and a REVIEW HANDOFF, and inventing a second contract was out of scope. Skill names stay mixed
+(`create-story`, `epics`, `next`): renaming would break every cross-reference for little gain.
+Eval coverage (6 cases over 5 skills) is unchanged and is the open item.
+
+**Left as found, for a later pass.** story-flywheel Phase 4 "retry" re-runs code-review in the
+same context, which sits awkwardly beside "always spawn the reviewer" (DD-75). epic-flywheel's
+Exit Conditions mention an ALL EPICS COMPLETE message defined only in story-flywheel.
+
+---
+
+### DD-84 — On Swift projects the full verification cycle runs once per story, on the merged tree; every earlier phase runs in proportion and says what it relied on
+
+> **Superseded in part by DD-89:** no full plan, device matrix or epic-wide evals per story any more; those run before a release. The merged-tree cycle, proving a log before relying on it, `RAN` / `RELIED ON`, and the pinned-counts rule stand.
+
+**Context.** On an iOS app with a serial XCUITest plan (one epic, 17 stories), one whole
+verification cycle took 60 to 70 minutes: a clean full test plan (15–20 min, almost all UI
+tests), an iPad smoke matrix (20–30 min), the epic's evals (10–20 min), and a Release build with
+a release guard (5 min). Each story ran that cycle four to six times — the developer (often
+twice), the reviewer, the follow-up reviewer, and again after merging main. A story took three
+to four hours, most of it re-proving code that had not changed since the last green run.
+
+The skills caused it. dev-story's Build & Test Gate, code-review's Verify green, the DD-80
+follow-up round and evals RUN each said "run everything", and none of them knew what the
+previous phase had already proved. DD-10 ("verify by running") was being paid for at full price
+in every phase, when what it requires is that *nothing is called green from reasoning* — not
+that every phase runs the whole plan.
+
+**Decision.** For Swift projects (the flywheels' existing `swift_project` detection):
+
+1. **One authoritative full cycle per story**, run once, on the story's tree merged with the
+   main branch, immediately before the PR / merge / close. Nothing merges without it. The
+   flywheel orchestrator owns it, or delegates it as its own step
+   (`story-flywheel/final-cycle.md`, canonical; story-flywheel Phase 3b, epic-flywheel Step 3b).
+2. **Earlier phases run in proportion to what they changed.** The developer runs the suites and
+   UI flows the story touches while iterating, and one full plan before handing off. The
+   reviewer does not re-run a green log it can prove still applies — complete, unfiltered,
+   green, and no source file changed since the tree it ran on (`LOG TREE`, a `git write-tree`
+   sha in the REVIEW HANDOFF; modification times as the fallback) — and re-runs only the suites
+   and flows its own patches touch. A follow-up review reads the patch diff and re-runs the
+   affected suites only.
+3. **Device and layout matrices run by need.** A story touching layout, navigation, or the root
+   view runs the whole matrix in its final cycle; any other story runs one cell per width class.
+   The whole matrix always runs at the epic boundary.
+4. **The epic's evals RUN once per story**, in the final cycle; phases run only the cases they
+   added or touched; the full cumulative set runs at the epic boundary.
+5. **Pinned counts are never edited by hand.** A project with a reset script uses it; a project
+   with pins and no script gets one proposed as a finding. Hand-edited pins caused nearly every
+   merge conflict between stories and most of the rework after them.
+6. **Parallel streams are two independent epics**, each a chain of stories, when the epics'
+   dependency lines allow. Two stories of one epic in parallel made the second pay a
+   merge-and-re-verify round every time.
+
+**The mechanism (DD-01).** Proportional running only works if the next phase can tell proven
+from assumed, so it is carried by report fields, not by trust: `RAN` (what this phase executed,
+log path at tree sha), `RELIED ON` (a log it did not produce, and what that log proves), and on
+Swift `FINAL CYCLE NEEDS: matrix=… · release-guard=…` — set by the developer, raised only by the
+reviewer from its own reading of the diff, consumed by the orchestrator. A report missing `RAN`
+or `RELIED ON` is a non-return. The final cycle reports a `FINAL CYCLE` block that gates the
+checkpoint, auto-advance, and the issue close.
+
+**What stays, and why.**
+- *The independent review* (DD-75). It found a data-loss bug — a reset that could open the app
+  on a half-deleted store — and a contrast check that never measured what it claimed. Reading is
+  not what was expensive.
+- *Watching every new gate fail once* (DD-11). One targeted run; it exposed three tests that
+  could not fail.
+- *The scored final cycle.* A flaw reached main once because one width was never run by any
+  scored gate. The goal is to run the full cycle once, not zero times.
+- *The release guard* whenever a story touches a launch argument or DEBUG-only code, and at
+  every epic boundary.
+- *Verify by running* (DD-10). A phase never reports green from reasoning alone. What changed is
+  how much it runs, not whether; a log counts only when it is proven to apply and named in
+  `RELIED ON`.
+
+**Cost accepted, stated in the skills so nobody quietly restores the old behaviour.** A bug
+surfaces later — at the end of the story or at the merge, not mid-review — and a red final
+cycle takes longer to trace, because several phases' changes are in the tree. That is cheaper
+than three to five redundant hours per story. The remedy for a class of bug that keeps arriving
+in the final cycle is to widen the developer's targeted run for that kind of story, never to
+put the full cycle back in every phase.
+
+**Scope.** Swift only: the reviewer's log reuse, scoped evals, matrix sizing, release guard,
+and the final cycle itself. On web and Python stacks the whole suite costs seconds, so their
+phases still run everything each time — the redundancy is cheap and the earlier signal is worth
+it. Generalised to every stack, because they are right regardless of suite cost: the `RAN` /
+`RELIED ON` report fields, the pinned-counts rule, and "two epics, not two stories" for parallel
+streams.
+
+**Refinements to earlier entries.** DD-81 had both dev-story and code-review run the String
+Catalog CHECK unconditionally; each CHECK is an Xcode IDE build. The reviewer now runs it only
+when its own patches touch a string, when the author's result was `unavailable`, or when the
+review is standalone — and the final cycle runs it always, on the merged tree, which is where
+the catalog actually breaks. The hole DD-81 closed stays closed. DD-80's follow-up round keeps
+its arithmetic trigger and one-round limit; only its verification is scoped. The `simulator.md`
+stub's field bullet "full plan — once, at the epic boundary" is amended in place with a
+citation to this entry.
+
+**Not done.** `ledger.sh` has no final-cycle field: the story-flywheel roll-up's `--build-test`
+now reports the final cycle's result on Swift. The Swift guardrails block stays `v4` — no new
+tripwire; the rule lives in the skills and the amended stub. story-flywheel does not gain
+auto-commit: when main has moved and the tree is uncommitted, the final cycle pauses for the
+user to commit, because it cannot prove a tree that does not exist yet. "Two small adjacent
+stories in one PR" was considered and not adopted; it needs a trial first. `quick-dev`,
+`dev-single-goal`, `e2e-tests` and `design-verify` are untouched: each runs once, outside the
+flywheel.
+
+---
+
+### DD-85 — Gate scripts must fail loudly: a filter that ran nothing, a wrong route, a shared simulator, a pipe that read a hit as a miss
+
+**Context.** An iOS app ran two parallel story streams, each in its own worktree, on one
+machine, with the repo's gate scripts. Five silent failures surfaced, each one a gate that
+printed success while proving nothing:
+
+1. A `-only-testing:` filter whose suite no longer existed printed no run line at all, and an
+   eval whose command reduced the log to `TEST SUCCEEDED` passed.
+2. The simulator was configurable only through the committed `sim.json`, so the second stream
+   silently drove the first stream's device.
+3. `sim.sh shots` and `dump` given a misspelled `--route` captured the app's root screen and
+   exited 0 — the wrong screenshot, filed as the right one.
+4. Every `flow` wrote the same `flow.log`, so a five-flow pass kept the last flow's log only.
+5. `sabotage.sh` moved an untracked fix file aside but left the now-empty folder behind; an
+   empty asset-style folder broke the build, so the RED run failed on a build error instead of
+   the named test.
+
+A sixth, in the project's release guard: `printf … | awk '… exit'` under `pipefail`. The reader
+exits at its first hit, the writer dies of SIGPIPE on a large `strings` output, the pipeline
+reports failure, and a real DEBUG-only string in the Release binary read as "not found" — the
+guard printed OK on a real leak.
+
+**Decision.**
+
+1. `evals.sh`: a case whose command carries `-only-testing:` must show a run line with a
+   non-zero count (Swift Testing or XCTest), in addition to the existing "0 tests" refusal.
+2. `evals.sh` takes `--device <name>` (exported as `SIM_DEVICE_IPHONE`) and prints the device in
+   use as its first line. `sim.sh` honours `SIM_DEVICE_IPHONE` / `SIM_DEVICE_IPAD` ahead of
+   `sim.json`, and prints `sim: device: <name> (<udid>)` for every resolution.
+3. `sim.sh launch`, `shots` and `dump` check `--route` against an optional `"routes"` list in
+   `sim.json` before any device is touched, and fail naming the known routes. No list means the
+   check cannot run: the run says so on stderr rather than passing quietly. (The project the
+   lesson came from read the names from its documented route table; a shared script cannot know
+   where a project keeps one, so the list lives in the file the script already owns.)
+4. `sim.sh flow <Name>` writes `flow-<name>.log`; there is no shared `flow.log`.
+5. `sabotage.sh` removes the folders its move-aside emptied (own parents only, deepest first,
+   `rmdir` so a folder holding anything survives); restore recreates them.
+6. Searches written as `printf … | grep -q` / `| awk '… exit'` under `pipefail` become
+   here-strings. The shipped hooks had the same defect — `guard-secrets.sh` blocks on a hit, so
+   a secret near the top of a large write passed — and are fixed, as is one dump-all search in
+   `preflight-scan.sh`. The rule is stated once, in `stubs/swift/xcode-footguns.md`, where a
+   project writing its own release guard reads it.
+
+**Not done.** `commit-push.sh` was reported to fail in a story worktree with no upstream; here it
+already pushes `origin <branch>` and has no pull step, so nothing changed (checked against a
+`git worktree add --no-track` worktree). The release guard itself is project-declared and not
+shipped, so only its rule and the shipped scripts could be fixed. Other `| head -1` uses
+under `pipefail` read tiny outputs and were left. The hooks' `${var// }` emptiness test is
+quadratic on large payloads with many spaces (a 300 KB spacey write took over 20 s in the blocking
+`guard-secrets.sh`); fixed in all four hooks with `[[ $var =~ [^[:space:]] ]] || exit 0` (ms, bash
+3.2-safe). It now also treats tab/newline-only text as empty, which has nothing to scan anyway.
+
+**Tests.** `scripts/test/sim-fixes.sh` (PATH shims, no Simulator), `evals-runner.sh` (extended),
+`sabotage-emptydir.sh`, `hook-pipefail.sh`; each fails against the previous scripts.
+
+---
+
+### DD-86 — The String Catalog sync runs from the command line; Xcode is the fallback for Info.plist strings only
+
+**Context.** DD-81 drove Xcode through its MCP server (`xcrun mcpbridge`) because it held that
+only an IDE build merges extracted strings into a catalog. In use on a SwiftUI project with a
+String Catalog, that path stalled every unattended run: Xcode asks the operator to approve each
+new MCP connection and offers no permanent allow, an agent may never answer the prompt, so the
+gate ended at `CATALOG: unavailable` and merges waited on a human. DD-81 had rejected
+`xcrun xcstringstool sync` as unverified and as a second writer that might disagree with the
+IDE. Both objections were measurable, and were measured.
+
+**Evidence (Xcode 27.2).**
+- On a branch with 15 added keys, 1 removed and 1 comment change, a plain `xcodebuild build`
+  followed by `xcstringstool sync Localizable.xcstrings --stringsdata <every .stringsdata of one
+  architecture>` produced a file **byte-identical** to Xcode's own sync — key order included.
+  The second-writer objection does not hold where it was tested.
+- On a scratch copy of the same project: a clean tree is left byte-identical; a comment-only
+  edit changes just that key's `comment`; a key removed from code with no translation is
+  deleted; one with a translation is kept, its translation intact, and marked
+  `extractionState: stale`; restoring the call site clears the mark; a `manual` key survives.
+  Feeding both architectures, or dropping `GeneratedStringSymbols_*`, changed nothing.
+- `xcstringstool sync` **deleted every key** of `InfoPlist.xcstrings`: no `.stringsdata` carries
+  Info.plist strings. That catalog follows the built Info.plist and only the IDE updates it.
+- Not observed: Xcode's own output for a removed key that has a translation (the project is
+  English-only and Xcode's path needs the approval prompt). The stale marking above is the
+  command-line behaviour; that the IDE does the same is what Apple describes (WWDC23,
+  "Discover String Catalogs"), not a measurement here.
+
+**Decision.**
+- `scripts/xcode-catalog-sync.py` defaults to the command line: a clean `xcodebuild build`
+  (generic simulator destination, so no booted device; a throwaway DerivedData, because a reused
+  one keeps the `.stringsdata` of deleted sources alive), then `xcstringstool sync` over every
+  catalog except `InfoPlist.xcstrings`, fed one copy of each `.stringsdata` (arm64 preferred).
+- The Xcode MCP path is kept as the fallback, taken only when a built Info.plist string (a
+  `*UsageDescription`, or a key the catalog already extracted) differs from
+  `InfoPlist.xcstrings` — and the output says so before it runs. `--xcode` forces it.
+- `--check` now never modifies the tree (the command-line path syncs copies; the Xcode path
+  restores the original bytes). SYNC runs the script without `--check` to write the catalog.
+  A gate that dirtied the tree was a side effect no caller relied on.
+- `--skip-marking-strings-stale` is not used. With it, a removed untranslated key would stay
+  where Xcode deletes it — the next IDE build would produce the surprise diff DD-81 exists to
+  prevent — and a removed translated key would not be flagged, hiding the one signal SYNC is
+  asked to review (`now stale`).
+- Unchanged: the `CATALOG:` status line, exit 0/1/2 and "exit 2 is blocked" (DD-80), CHECK/SYNC
+  ownership, and who runs CHECK (DD-84). Callers parse only the last line, so none needed a
+  change of logic.
+
+**Rejected.** Detecting an Info.plist change from `git diff` against a base: the base differs
+per caller (story branch, merged tree, standalone review). Comparing the built Info.plist with
+the catalog needs no base and answers the real question — is the catalog behind. Syncing
+`InfoPlist.xcstrings` by hand from the built plist: a third writer, unmeasured against the IDE.
+
+**Proof.** `scripts/test/catalog-sync.sh` (PATH-shimmed `xcodebuild` / `xcrun` / `pgrep`, 27
+checks): the default path calls `xcstringstool sync` and never `mcpbridge`, never hands it
+`InfoPlist.xcstrings`, and reads one architecture; an Info.plist usage-string change routes to
+Xcode and says so; `--check` reports drift with the working file byte-identical and nothing
+committed; a failed build is exit 2. Run against the pre-change script it fails 16 of 27. On
+the scratch project the real script gave `in-sync` on a clean tree; `drift` naming the deleted
+key (`-`), the translated one (`~ … (now stale …)`) and the comment edit (`~`) with the tree
+untouched; `in-sync` after the write and commit; and the fallback message when a usage string
+was edited.
+
+**Not done.** A catalog for a custom table is synced like `Localizable` but was not tested. A
+macOS-only target must pass `--destination 'generic/platform=macOS'`. The guardrails block
+tripwire was reworded (it said only an IDE build merges strings), so the Swift block is `v5`.
+
+---
+
+### DD-87 — Eight fixes from running two story streams in worktrees: numbers at merge, closed epics filed away, freshness by git history, the owner gets device steps only
+
+**Context.** A SwiftUI project ran two parallel story streams (two independent epics, DD-84),
+each story in its own worktree on its own branch, merged by squash PR. Its first epic's retro
+and the stories after it surfaced eight places where the skills assumed one checkout, one
+branch, or a person at the simulator. Each fix has one home; other files point at it.
+
+1. **Deferred-item numbers are assigned at merge** (`deferred` → LOG-AND-SCHEDULE step 1,
+   NUMBER). Both branches took "the next number" from the last row and collided on every story;
+   each merge renumbered by hand. A branch now writes `D-new-{story}-{k}`; NUMBER, run on the
+   default branch after the merge, assigns real IDs in row order and replaces the token
+   everywhere. Who runs it: the flywheel orchestrator after its merge (and squash-merge.md);
+   for merges made elsewhere, the next `/deferred` on main and the boundary sweep (Pass 1b).
+   `code-review` and `dev-story` point at it; final-cycle.md keeps both sides' rows on conflict.
+2. **Closed epics move to `docs/epics/completed/`** (`epic-archive` → MOVE-COMPLETED, called by
+   `retrospective` after the stamp). The old rule "never move story files" existed only to keep
+   `create-story`'s "no file" glob from recreating a done story; two projects moved every file
+   of a retro'd epic anyway, because the active directory became unreadable. So the glob is fixed
+   instead of the practice forbidden: every lookup by epic (`create-story`, CONDENSE, `next`,
+   `status`, `e2e-tests`, `harvest-findings`, the retro's previous-retro read) checks
+   `docs/epics/{,completed/}`. The AGENTS.md template carries the row. A test plan under
+   `completed/` is a closed epic's: harvest routes its findings through deferred, never a new
+   `{N}.{last+1}`. Also fixed: the retro's Pass 1 globbed `epic-{N}-*.md` for story files, which
+   matches the context/plan/retro, not the stories.
+3. **`create-story`'s cache freshness compares git history, not mtime.** A fresh worktree
+   stamps every file "now", so `-nt` read every committed context cache as stale and
+   regenerated it on the first story of each worktree. A file's last change is now its last
+   commit (`git log -1 --format=%ct`); a file with uncommitted edits, or untracked, uses its
+   mtime because it really did change since. Outside git it falls back to mtime.
+4. **The owner gets device-only steps** (`epic-flywheel/test-plan-rollup.md`). The owner tests
+   only on physical devices; a simulator-reachable step handed to a person is work the agent
+   could do. Section A is now the agent's: automated, or captured and judged against the design
+   docs at the boundary and recorded (`[x] … — agent: {capture}` or an inline finding, which
+   harvest-findings reads). Section B is the owner's, and a step whose simulator part is
+   automated stays there reworded to what is left (VoiceOver speech, real system windows, icon
+   appearances) — no row claims coverage it does not give.
+5. **Evals assert membership or count, not position** (`evals` → BUILD 2c). A case asserting
+   "this story's release-guard entries are last" broke at the next merge that appended a row.
+6. **Seed names are searched as the bare name** (`demo-data-and-copy.md`). A street vetted
+   with the city in a quoted phrase was a real road in another state; a coined surname was a
+   real person. The phrase search proves absence only where it looked.
+7. **Simulator fault: an iPad stops following rotation** after SpringBoard crashes inside
+   XCTest's automation support (`simulator.md`). `simctl spawn <udid> launchctl stop
+   com.apple.backboardd` fixed it twice without a shutdown or erase. Extends DD-80: a fault is
+   `blocked`, and the developer and reviewer agents now stop and report it with evidence —
+   only the orchestrator restarts a simulator process, because a story's agent restarting a
+   shared device can break the other stream's run.
+8. **`/upgrade-project` finds a nested guardrails block** by its marker
+   (`git ls-files '*CLAUDE.md' | xargs grep -l …`) and re-syncs it where it lives. A project
+   moved the web block into `website/CLAUDE.md` to keep the root inside its line budget; the
+   upgrade would have added a second copy to the root. `setup`'s duplicate check points at it.
+
+**Paid for in bytes.** `lw-story-developer` was at its ceiling: its fault line was paid for by
+trimming conduct prose, and the baseline ratcheted down 4 bytes.
+
+**Not done.** `scripts/gh-track.sh sync` takes a caller's glob and is unchanged; the boundary's
+4b reconcile runs before the move.
+
+**Upgrade carries both to existing projects** — the ones that need them. `/upgrade-project`
+adds any `agents-template.md` Docs Structure row whose path is absent from `AGENTS.md`
+(keyed by path, inserted verbatim, nothing else touched; no table → reported). A general
+path check, not a one-off for `completed/`: same wording, and the next template row needs no
+new rule. It reports retro'd epics whose files are still in `docs/epics/` with the
+MOVE-COMPLETED command, but never runs it — moving and relinking epic files is planning
+content, and MOVE-COMPLETED already runs directly for epics closed before it existed.
+
+### DD-88 — What reaches the owner is a question that stands on its own, asked when the story is written; captures outlive the worktree
+
+**Context.** A SwiftUI project ran an epic through the flywheel on two parallel streams, each
+story in its own worktree, with an owner who checks in from a phone. Its retro adopted six
+rules about how the orchestrator talks to the owner and what a story leaves behind. Each was
+judged against this repo: a rule general to any flywheel run gets one home here; a rule that
+only holds for that project's setup stays out.
+
+1. **Questions, not progress** — general. Home: story-flywheel → *What reaches the owner*
+   (epic-flywheel points at it). The owner came back to a run of "phase done" messages posted
+   as sub-agents finished, could not find where the last turn ended, and had to ask for the
+   status and the open questions. Now nothing is written between spawns; what reaches the
+   owner needs an answer — the Phase 1 pause, a `decision-needed` finding, the checkpoint, a
+   HALT or pause. Those stay because each asks something; the Phase 5 "Moving to …" line and
+   the long activation banner went, because they ask nothing. epic-flywheel's silent
+   auto-advance already matched.
+2. **Behaviour questions reach the owner when the story is written** — general. Home:
+   create-story → Clarification Gate. The gate's old split ("one sensible default" → stated
+   assumption) let a behaviour question through on a plausible default; one story was written
+   that way and revised three times after the build. The split is now by kind: a question about
+   what the app does always asks, even with a sensible default; only a pure preference (look,
+   order, placement) proceeds as a stated assumption. The creator still writes the story (it
+   cannot prompt from a subagent) and returns the question; the flywheels' Phase 1 / Step 1
+   pause — the one mandatory pause inside a story in either flywheel — holds the build until it
+   is answered.
+3. **New strings approved in one batch at story-writing** — general. Home: create-story →
+   Write Story File (`### New Strings` in the template) plus the creator's `NEW STRINGS`
+   report field (DD-01). The orchestrator's zero-token gate: the field is required (missing =
+   non-return), and a non-`none` value joins the Phase 1 pause as one batch. Strings had been
+   approved one at a time as the build met them, each a round trip. An owner who says wording
+   needs no sign-off skips the batch; the list stays in the story either way.
+   **Closed at review.** code-review → Pass D compares the strings the diff ships with that
+   list (branch file `new-strings.md`, read only when the section exists) and reports
+   `STRINGS SHIPPED: match | {n} unapproved — … | skipped — {why}`, a field the flywheel
+   requires of the reviewer. Each unapproved or reworded string is a `[Decision]` finding, so
+   it reaches the owner as a question. It is never patched or accepted silently, and a copy
+   change was already outside the fix-now ceiling. On Apple projects the list of shipped
+   strings is the String Catalog's added and changed keys, so no second extraction is made.
+   A story written before the section existed is skipped and the report says so. dev-story
+   needs no new line: `### New Strings` sits under Dev Notes, which the developer never edits.
+4. **Captures survive worktree removal** — general, in this form: a capture that a committed
+   record cites must outlive the worktree. Home: design-verify → Step 4. `.leanwheel/` is
+   ignored, so `sim.sh shots` captures live in the worktree that took them and are deleted
+   with it; one story's screenshots were lost that way. This repo had the same hole: the
+   boundary's section-A records cite `agent: {capture path}`, and `squash-merge.md` removes the
+   worktree right after. design-verify now copies the judged set to the main checkout's
+   self-ignoring `.leanwheel/sim/kept/{epic}-{story}/` (found through
+   `git rev-parse --git-common-dir`, so the same command works in a worktree and in the main
+   checkout) and records it as `Captures:`; test-plan-rollup.md points at it. Not taken:
+   *sending* each merged story's screenshots to the owner — that owner's preference, not a
+   flywheel need.
+5. **A story that changes a screen updates its wireframe in the same branch** — general only
+   where the project keeps visual references. Home: create-story → Design contract extraction
+   item 4 (runs only with `docs/ux/`), and the template's **Visual reference** row. This repo's
+   UX model has optional mockups and wireframes (`docs/ux/mockups/`, `docs/ux/wireframes/`,
+   mocked vs spine-only surfaces in `spec`), so the rule is conditional: when a changed surface
+   has one, the Design Contract names it and the story carries the task that updates it. A
+   task is the verifiable artifact; no reviewer pass was added. Two redraws were found owed
+   at that retro, and a stale frame misleads every owner question that cites it (rule 6).
+6. **Every question to the owner stands on its own** — general. Home: story-flywheel → *What
+   reaches the owner* (the shape), carried by the creator's `CLARIFICATIONS NEEDED` and the
+   reviewer's `DECISIONS NEEDED` (both agent defs point at it); create-story's gate cites it.
+   The shape: what the screen or rule is, each option with what it does and costs, a
+   recommendation with its reason, and for a UX question its visual reference. An item missing
+   a part is a non-return: the orchestrator holds only short reports, so it resumes the agent
+   rather than filling the gap from memory.
+
+**Judged project-specific, left out.** The decisions *dashboard* that carried rule 6's
+questions (a gitignored page the owner answers on a phone) is that project's channel; the
+question shape is general, the channel is not. The order in which the orchestrator answers a
+sub-agent's question itself (decision log → wireframes → platform guidelines → setup guides)
+was already covered by create-story reading the docs before it calls anything ambiguous.
+Deferred numbering at merge was DD-87.
+
+**Paid for in bytes.** story-flywheel's SKILL.md grew 358 bytes and stays under its 20 KB
+budget: the new block was paid for in part by cutting the activation banner, the "Moving to"
+announcement and a restatement of the deferred skill's SCHEDULE logic. `lw-story-developer`
+is untouched; `lw-story-reviewer` grew 72 bytes and stays under 4 KB. The review-side strings
+check cost `lw-story-reviewer` nothing net (its field line was paid for by cutting a
+restatement of code-review's scorecard note); code-review's SKILL.md grew 511 bytes, with the
+procedure in the 1.6 KB branch file.
+
+**Not done.** No eval drives a whole flywheel to assert silence between spawns — that needs a
+multi-spawn run; the shape and the classification are tested on the creator instead
+(`create-story-owner-questions`). design-verify's capture-keeping is untested (it needs a
+simulator or browser). The review-side string check is tested on a Python fixture
+(`code-review-strings-shipped`, and the skip path in `code-review-independence`); the
+Apple path that reuses the catalog's key list has no eval, since it needs Xcode.
+
+---
+
+### DD-89 — A story verifies only the screens it built; the epic's screens are audited once, at the end; the whole app runs before a release
+
+**Context.** The owner of a SwiftUI project reported that a single story was taking days, where
+an earlier app on the same skills had not. DD-84 had cut four to six full cycles per story to
+two full plans (developer handoff, final cycle) plus a device matrix and the epic's evals. That
+was sized for a 15 to 20 minute plan. The project's plan reached 4 h 24 min, and one story's
+final cycle 332 minutes. 97 of the plan's minutes were two audit walks (contrast, accessibility
+tree) that visit every screen. When the project dropped the full plan per story, a cycle still took
+133 minutes: each new screen was registered in the walks' list, so the walks counted as
+"touched" flows and re-audited every screen. They were 107 of the 133 minutes.
+
+The earlier app's own runbook ran the full plan once, at the epic boundary, and had no
+whole-app audit walk. DD-84 had amended that same bullet in the simulator stub to per-story.
+
+**Decision (the owner's).**
+
+1. **Per story:** the unit suite and the flows of the screens the story built, on the primary
+   device at the default appearance. design-verify follows the same scope.
+2. **Per epic, after its last story:** one audit of that epic's screens, in light, dark,
+   accessibility sizes and each device class. Run it to the end, list every breakage, fix them
+   all in one story, re-check only the screens that broke (`epic-flywheel/epic-audit.md`).
+3. **Before a release:** the whole app, once (`final-cycle.md` → *Whole-app run*). The owner did
+   not ask for this one; it is the remaining place the full plan runs at all.
+
+**Mechanics.** `SCREENS` is a new dev-story report field, so the audit's list is recorded rather
+than reconstructed. `FINAL CYCLE NEEDS` loses `matrix=`. The handoff log on Swift is the filtered
+*story run*, and the reviewer checks it against `SCREENS` instead of requiring an unfiltered log.
+A story's Swift eval cases share one filtered `run:`; the old advice (the unfiltered suite for
+every case) made each evals RUN a full plan. A walk over many screens must take a filter, and
+registering a screen in one never makes it a touched flow.
+
+**Cost accepted.** A regression on a screen the epic did not touch surfaces before the release,
+and dark-mode or large-text breakage surfaces at the end of the epic. Both are fixed in a batch.
+
+**Not done.** No eval drives a Swift flywheel end to end, so the new scope is untested there.
+Projects scaffolded earlier keep their own `simulator.md` and `CLAUDE.md` until
+`/upgrade-project`; a project rule that still asks for a full plan per story wins until edited.

@@ -26,14 +26,15 @@ else
 fi
 
 # If this is a git commit, scan the staged diff instead of the command text.
-if printf '%s' "${command:-}" | grep -Eq '\bgit\b.*\bcommit\b'; then
+if grep -Eq '\bgit\b.*\bcommit\b' <<<"${command:-}"; then
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     scan_text="$scan_text
 $(git diff --cached 2>/dev/null || true)"
   fi
 fi
 
-[ -z "${scan_text// }" ] && exit 0
+# Nothing but whitespace -> nothing to scan. A regex test, not ${scan_text// } (quadratic on big payloads).
+[[ $scan_text =~ [^[:space:]] ]] || exit 0
 
 # --- secret signatures ----------------------------------------------------
 # High-signal patterns only — kept tight to avoid false positives that would
@@ -52,10 +53,11 @@ patterns=(
   '(?i)(api[_-]?key|secret|passwd|password|token)["'"'"' ]*[:=]["'"'"' ]*[A-Za-z0-9!@#$%^&*_+/-]{12,}'
 )
 
+# Every search reads its text from a here-string, never `printf | grep -q` (DD-85).
 hit=""
 for p in "${patterns[@]}"; do
-  if printf '%s' "$scan_text" | grep -Eq "$p" 2>/dev/null \
-     || printf '%s' "$scan_text" | grep -Piq "$p" 2>/dev/null; then
+  if grep -Eq "$p" <<<"${scan_text:-}" 2>/dev/null \
+     || grep -Piq "$p" <<<"${scan_text:-}" 2>/dev/null; then
     hit="$p"
     break
   fi
@@ -64,7 +66,7 @@ done
 # Allow obvious placeholders / env reads — these are not real secrets.
 if [ -n "$hit" ]; then
   match_line="$(printf '%s' "$scan_text" | grep -EiI "$hit" 2>/dev/null | head -1 || printf '%s' "$scan_text" | grep -PiI "$hit" 2>/dev/null | head -1 || true)"
-  if printf '%s' "$match_line" | grep -Eiq '(your[_-]?|example|placeholder|xxx+|<[^>]+>|\$\{?[A-Z_]+\}?|process\.env|os\.environ|ENV\[|getenv|Secrets\.|Keychain)'; then
+  if grep -Eiq '(your[_-]?|example|placeholder|xxx+|<[^>]+>|\$\{?[A-Z_]+\}?|process\.env|os\.environ|ENV\[|getenv|Secrets\.|Keychain)' <<<"${match_line:-}"; then
     exit 0
   fi
   echo "BLOCKED by leanwheel guard-secrets: a hardcoded secret was detected (pattern: ${hit})." >&2

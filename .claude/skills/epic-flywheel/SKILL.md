@@ -7,13 +7,27 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
 **Goal:** Take a whole epic from "stories not started" to "all stories implemented, reviewed, and verified together" with minimal steering. The per-story automated gates (Build & Test, evals RUN, invariant verification) still stop the loop on a real compounding bug; the **manual / integration test pass is deferred to the epic boundary** (DD-30).
 
-**Relationship to `/story-flywheel`:** epic-flywheel is the autonomous, epic-scoped layer above story-flywheel. It reuses the same three subagents and per-phase model routing (story-flywheel → **Subagent Delegation & Model Routing**; not duplicated here). What epic-flywheel adds: (1) commit-per-step so a bad story can be unraveled, (2) within-epic auto-advance on clean stories, (3) an **Epic Boundary Gate** that runs build+test+evals+invariants across the whole epic and **HALTs for help** on any failure, (4) continuous deferred-item re-homing, and (5) a deduplicated **rolled-up test plan** that first subtracts what automation already proves, then splits the remainder into simulator-runnable vs physical-device-required.
+**A story verifies only the screens it built; the epic's screens are audited once, at the end (DD-89).** Each story runs its own screens at the default appearance. After the last story, one audit covers every screen of the epic in light, dark and accessibility sizes: list every breakage, fix them all in one story, re-check only the screens that broke, move on. The whole app runs only before a release. The accepted cost: a regression on an untouched screen surfaces then. Do not restore full plans, device matrices or whole-app audits per story or per epic.
+
+**Relationship to `/story-flywheel`:** the autonomous, epic-scoped layer above it — same three subagents and model routing (story-flywheel → **Subagent Delegation & Model Routing**; not duplicated here). Adds:
+1. commit-per-step so a bad story can be unraveled;
+2. within-epic auto-advance on clean stories;
+3. an **Epic Boundary Gate** (build+test+evals+invariants, and one audit of the epic's screens; **HALTs for help** on failure);
+4. continuous deferred-item re-homing;
+5. a deduplicated **rolled-up test plan** that subtracts what automation already proves, then splits the rest into simulator-runnable vs physical-device-required.
+
+**Phase files** — read each only when its phase is reached, and re-read it then rather than relying on memory (a long epic compacts this context):
+- Review green on a Swift project (Step 3b) → [`../story-flywheel/final-cycle.md`](../story-flywheel/final-cycle.md)
+- Epic boundary, gates 1–4c and the step 6 report → [boundary-gate.md](boundary-gate.md)
+- Epic boundary, gate 1b audit → [epic-audit.md](epic-audit.md)
+- Epic boundary, step 5 test plan → [test-plan-rollup.md](test-plan-rollup.md)
+- Epic boundary, step 5b, only when its condition holds → [squash-merge.md](squash-merge.md)
 
 ---
 
 ## Iron rules
 
-1. **HALT, don't push forward.** A red Build & Test Gate, a failing eval, an unverifiable invariant, or a dev-story HALT stops the loop and asks the user for help. Never carry a broken story into the next one.
+1. **HALT, don't push forward.** A red Build & Test Gate, a failing eval, an unverifiable invariant, a red final cycle, or a dev-story HALT stops the loop and asks the user for help. Never carry a broken story into the next one.
 2. **Commit every step.** create → commit → dev → commit → review+patch → commit. The granular trail is what lets you `git bisect`/revert to the precise step that went wrong.
 3. **Don't accumulate context.** The orchestrating thread holds only short structured reports from subagents — never full story files or source. The only LLM-heavy work this thread does itself is the one-time test-plan dedup at the epic boundary, over collected plan text only.
 4. **Deferred means re-homed, not forgotten.** Every `[Defer]` finding gets a home (slotted as an AC or a remediation story) via the `deferred` skill, and the Epic Boundary Gate sweeps for any orphan.
@@ -24,7 +38,11 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
 1. **Pick the epic.** Same discovery as story-flywheel (sort by epic number embedded in milestone *title*, not GitHub milestone ID; fall back to `docs/epics.md`). Accept `/epic-flywheel {N}` to force one. Announce: "Epic-flywheel for Epic {N}: {title}. {X} stories. I'll run them with per-story gates, commit each step, then do one verification + test-planning pass at the end."
 
-2. **Delegation mode + model routing.** Identical to story-flywheel (→ **Subagent Delegation & Model Routing**): detect `swift_project`, prefer subagent-delegation mode (`lw-story-creator` / `lw-story-developer` / `lw-story-reviewer`), `model: opus` override only for Phase 2 on Swift (never `fable` — the flywheel's cost ceiling is Opus); inline on the session model only when subagents are unavailable.
+2. **Delegation mode + model routing.** Identical to story-flywheel (→ **Subagent Delegation & Model Routing**):
+   - detect `swift_project`;
+   - prefer subagent-delegation mode (`lw-story-creator` / `lw-story-developer` / `lw-story-reviewer`);
+   - `model: opus` override only for Phase 2 on Swift (never `fable` — the flywheel's cost ceiling is Opus);
+   - inline on the session model only when subagents are unavailable.
 
 3. **Detect the Apple platform set.** Set `apple_project = true` if `swift_project`. Read `docs/setup/manifest` / `docs/setup/swift/` and `docs/ux/EXPERIENCE.md` only enough to learn which platforms ship (iOS/iPadOS/macOS). This governs the simulator-vs-physical split at the boundary. Non-Apple projects get a generic "automated/local-runnable vs manual" split instead.
 
@@ -33,8 +51,20 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
    Detect the commit command: prefer `scripts/commit-push.sh "<msg>"` if it exists in the project, else plain `git add -A && git commit`. Push only if the project's script pushes (don't introduce pushing where the project doesn't).
 
-5. **Autonomy level.** Default is **auto-advance within the epic**: any story whose per-story gates are fully green (no `UNRESOLVED`, PASS rubric, green Build & Test, evals pass, invariants verified) advances without a checkpoint. The loop still stops on red/HALT. Offer the stricter alternative:
+5. **Autonomy level.** Default is **auto-advance within the epic**: any story whose per-story gates are fully green (no `UNRESOLVED`, PASS rubric, green Build & Test, evals pass, invariants verified, and on Swift `FINAL CYCLE: green`) advances without a checkpoint. The loop still stops on red/HALT. Offer the stricter alternative:
    > Default: I auto-advance on clean stories and only stop for problems or the epic boundary. Prefer a checkpoint after *every* story instead? (auto / every-story)
+
+---
+
+## Parallel streams — two epics, never two stories of one epic
+
+Default is one stream. Run a second only when the user asks and the project has the isolation for it (a worktree and, on Apple, a simulator set per stream).
+
+- **A stream is one epic's chain of stories, in order.** Two streams means **two independent epics** side by side — allowed only when neither epic's "Depends on" lines (`docs/epics.md`) name the other, directly or through a third.
+- **Never two stories of the same epic in parallel.** They share files, test targets, pinned counts and (on Apple) the String Catalog, so whichever merges second pays a merge-and-re-verify round every time — the parallelism is spent on rework. Independent epics collide far less.
+- Each stream runs this skill's loop unchanged, including its own final cycle on its own tree merged with main. One stream never builds or tests in the other's worktree or device set.
+- Allowed overlap inside one stream: drafting the next story (Step 1) while the current one is in review.
+- The epic boundary gates run per epic, each on a tree that contains main.
 
 ---
 
@@ -42,7 +72,9 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
 For each story in the epic, in story order. Spawn each phase as its subagent (cold start; it owns the heavy reading). The orchestrator captures only the structured report fields.
 
-**"Spawn" = a literal Agent tool call** (`subagent_type` = `lw-story-creator` / `lw-story-developer` / `lw-story-reviewer` / `lw-docs-sync`), per story-flywheel → **Spawning a phase** — if a step ends with no Agent call in the transcript, the step did not run. Its **non-return rule** and PID/artifact wait loops apply here unchanged (DD-21): a report missing its required fields means the phase hasn't returned — resume the subagent via SendMessage, don't advance.
+**"Spawn" = a literal Agent tool call** (`subagent_type` = `lw-story-creator` / `lw-story-developer` / `lw-story-reviewer` / `lw-docs-sync`), per story-flywheel → **Spawning a phase** — if a step ends with no Agent call in the transcript, the step did not run.
+
+Its **non-return rule**, PID/artifact wait loops and **What reaches the owner** (questions, never progress — a silent advance stays silent) apply here unchanged (DD-21, DD-88): a report missing its required fields means the phase hasn't returned — resume the subagent via SendMessage, don't advance.
 
 ### GitHub tracking is orchestrator-owned (do not delegate-and-hope)
 
@@ -59,19 +91,27 @@ bash scripts/gh-track.sh transition {issue#} {label}    # ready-for-dev|in-progr
 bash scripts/gh-track.sh close {issue#} "Story {e}.{s} complete"   # final: done + close
 ```
 
-Get `{issue#}` from the create-story report or `grep '^github_issue:' {story_file}`. If it's `0`/missing the issue was never created — run github-tracking **CREATE-ISSUE** first, don't silently skip. If the script is absent, fall back to the github-tracking TRANSITION/CLOSE-ISSUE ops. If `gh` is unavailable the script prints `skip: gh unavailable` and exits 0 — note that once in the boundary report rather than claiming issues were updated.
+- Get `{issue#}` from the create-story report or `grep '^github_issue:' {story_file}`.
+- If it's `0`/missing the issue was never created — run github-tracking **CREATE-ISSUE** first, don't silently skip.
+- If the script is absent, fall back to the github-tracking TRANSITION/CLOSE-ISSUE ops.
+- If `gh` is unavailable the script prints `skip: gh unavailable` and exits 0 — note that once in the boundary report rather than claiming issues were updated.
 
 ### Step 1 — Create Story → commit
-Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`.
+Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONTEXT`, `COMPLEXITY`, `CLARIFICATIONS NEEDED`, `PREREQUISITES`, `DESIGN GAP`, `NEW STRINGS`.
 - **Epic context gate (zero-token, orchestrator-owned):** run `[ -f docs/epics/epic-{N}-context.md ]`. The creator must have generated or reused it (report field `EPIC CONTEXT`). If the file is absent, re-spawn `lw-story-creator` with an explicit prompt to run create-story's **Generate Cache** section for Epic {N}, then re-check. Never advance to Step 2 or commit while the file is missing (DD-23).
-- **Clarification Gate (the one mandatory human pause inside a story):** if the report lists *material* clarifications, surface them now and wait for answers; record them into the story file. One-default ambiguities are recorded as stated assumptions and do not pause.
+- **Owner pause before the build (the one mandatory human pause inside a story, autonomy level notwithstanding):** per story-flywheel → Phase 1 step 4 — the clarifications and the `NEW STRINGS` batch in one message; wait, and record the answers into the story file before Step 2. A behaviour question always pauses; only a pure-preference default is a stated assumption that does not (create-story → Clarification Gate).
 - **Cross-story prerequisite check:** if `PREREQUISITES` names a runtime artifact owned by a *later* story in this or another epic, flag a sequencing risk now — the legitimate "not built yet" case belongs at story-design time, not as a fake bug later.
 - **Track:** `gh-track.sh transition {issue#} ready-for-dev`.
 - **Commit:** `story {epic}.{story}: create` (stages the story file + the epic context cache if generated/updated this step + any tracking/epics edits).
 
 ### Step 2 — Dev Story → commit
-**Track first:** `gh-track.sh transition {issue#} in-progress` before spawning, so a long dev pass shows the right state. Then spawn `lw-story-developer` (`model: opus` only if `swift_project`) with the story file path. It runs the full dev-story workflow: implementation, **Build & Test Gate** (verify by running), **evals RUN** (if `docs/evals/`), and invariant + design verification, then stops at `review`. Capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `TESTING PLAN`, `REVIEW HANDOFF`.
-- **On HALT or red gate:** stop the loop. Report which story and why; do **not** commit a red story. Resume with `/epic-flywheel {N}` after the blocker is fixed.
+1. **Probe:** run CLAUDE.md's `## Probe` command if present — non-zero exit pauses the loop as an environment fault, no spawn, no HALT (story-flywheel → Phase 2).
+2. **Track:** `gh-track.sh transition {issue#} in-progress` before spawning, so a long dev pass shows the right state.
+3. **Spawn** `lw-story-developer` (`model: opus` only if `swift_project`) with the story file path. It runs the full dev-story workflow: implementation, **Build & Test Gate** (verify by running — on Swift scoped by dev-story to the unit suite and this story's flows), **evals RUN** (if `docs/evals/`), and invariant + design verification, then stops at `review`.
+4. Capture `STATUS`, `BUILD & TEST`, `BUILD/TEST ITERATIONS`, `EVALS`, `INVARIANTS`, `INFRA TOUCHED`, `UNRESOLVED`, `RAN`, `RELIED ON`, `FINAL CYCLE NEEDS`, `SCREENS`, `TESTING PLAN`, `REVIEW HANDOFF`.
+
+Then:
+- **On HALT or red gate:** stop the loop. Report which story and why; do **not** commit a red story. Resume with `/epic-flywheel {N}` after the blocker is fixed. A `blocked` environment fault pauses the same way but is not a story failure.
 - **Operational doc sync (cheap, orchestrator-owned):** the developer does not run docs-sync (DD-24). If `INFRA TOUCHED: yes`, spawn **`lw-docs-sync`** (Haiku) with the story path and op `OPERATIONAL`; capture `DOCS UPDATED`. Skip the spawn when `INFRA TOUCHED: no`. The doc edits land in the dev commit below.
 - **Track:** on green, `gh-track.sh transition {issue#} review`.
 - **Commit (only if gate green):** `story {epic}.{story}: dev` (includes any docs-sync edits).
@@ -81,14 +121,29 @@ Spawn `lw-story-creator` with `{epic}.{story}`. Capture `STORY FILE`, `EPIC CONT
   ## {epic}.{story} — {title}
   AUTOMATED: {names}
   MANUAL: {tagged lines}
+  SCREENS: {the report's SCREENS}
   ```
   The `AUTOMATED` names are the subtract list the boundary greps against.
 
 ### Step 3 — Code Review + patch → commit
-Per story-flywheel → Phase 3 (not duplicated here): **always** spawn `lw-story-reviewer` with the developer's `REVIEW HANDOFF` as its prompt, verbatim. It emits the SCORE rubric line, auto-patches `patch` findings, applies `fix-now` findings within code-review's Triage ceiling (recorded in Review Findings, not logged as deferred), logs `defer` via the `deferred` skill (re-homing each — slot as AC or remediation story), and **re-verifies green**. `decision-needed` findings surface to the user.
+Per story-flywheel → Phase 3 (not duplicated here): **always** spawn `lw-story-reviewer` with the developer's `REVIEW HANDOFF` as its prompt, verbatim. It:
+- emits the SCORE rubric line;
+- auto-patches `patch` findings;
+- applies `fix-now` findings within code-review's Triage ceiling (recorded in Review Findings, not logged as deferred);
+- logs `defer` via the `deferred` skill (re-homing each — slot as AC or remediation story);
+- **verifies green** — on Swift by proving the developer's log still applies and re-running only what its patches touch (code-review → verify-scope.md), reporting `RAN` / `RELIED ON` / `FINAL CYCLE NEEDS`.
+
+`decision-needed` findings surface to the user. `FOLLOW-UP REVIEW: yes` → one follow-up round on `PATCH BASE` (story-flywheel → Phase 3).
 - **Deferred re-homing check:** confirm every `[Defer]` from this story landed in `docs/deferred-items.md` with a `Scheduled As` target. An orphan is a loop bug — fix before advancing.
-- **Track:** on green, `gh-track.sh close {issue#} "Story {epic}.{story} complete"` (applies `done` + closes — milestone progress ticks up here).
 - **Commit (only if green after patches):** `story {epic}.{story}: review+patch`. If patches couldn't resolve, leave status `in-progress`, don't commit, HALT.
+- **Track:** `gh-track.sh close {issue#} "Story {epic}.{story} complete"` (applies `done` + closes — milestone progress ticks up here) — on green, and on Swift only after Step 3b is green.
+
+### Step 3b — Final Cycle (Swift projects) → commit
+Per story-flywheel → Phase 3b: read [`final-cycle.md`](../story-flywheel/final-cycle.md) and run it for this story's screens on its tree merged with main, with `FINAL CYCLE NEEDS` = the higher of the developer's and reviewer's values.
+- It runs before the story's issue is closed and before any PR or merge the project's flow makes for this story — nothing merges without it. Once that merge lands, run deferred → **NUMBER** on main.
+- Green → **commit** anything it produced (merge commit, catalog sync, pin-reset output): `story {epic}.{story}: final cycle`.
+- Red or blocked → the story is not closed; follow final-cycle.md → *On red*, or pause on an environment fault.
+- Not a Swift project → skip.
 
 ### Step 4 — Advance or checkpoint
 - **auto mode (default):** if the story is fully green, append the per-story roll-up via `scripts/ledger.sh story-flywheel …` (per story-flywheel → Observability — written every story, silent advance included) and advance silently to the next story. If anything is non-green, stop.
@@ -101,145 +156,32 @@ Per story-flywheel → Phase 3 (not duplicated here): **always** spawn `lw-story
 
 All stories implemented, reviewed, and individually green. Now verify the epic *as a whole* and prepare the human test pass. **Any failure here HALTs and asks for help — do not start the next epic.**
 
-### 1. Epic Build & Test Gate (whole project)
-Run a full, unfiltered build + test — not story-scoped:
-- Apple: `xcodebuild -quiet … build test` (and `swift build -q && swift test -q` for SPM targets).
-- Web: the project's quiet build + test scripts.
-Use the project CLAUDE.md `## Quiet commands` invocations when present; always `tee` the full log to `.leanwheel/logs/` and keep only the tail in context (dev-story → Build & Test Gate).
-- Else: the documented project command.
-Red build / any failing test → **HALT**: report the failing target/test output and ask the user how to proceed.
+Read [boundary-gate.md](boundary-gate.md) now for the procedure of gates 1–4c and step 6 — re-read it at the boundary even if it was read earlier. Run in order:
 
-### 2. Evals RUN — full cumulative set
-Run `bash scripts/evals.sh --quiet` — every epic, not just this one (per evals → RUN). Any regression → **HALT**, listing the failing cases.
-
-### 3. Invariant verification sweep
-Collect the `### Invariant Verification` blocks recorded by dev-story across this epic's stories (read the short blocks, not full files). Any invariant left `[ ] UNVERIFIED` (no test, no cited enforcing `file:line`) → **HALT** and surface it for the user (DD-14).
-
-### 4. Deferred sweep
-Two-pass, mirroring `/retrospective`:
-- **Pass 1:** scan this epic's story files for `[Defer]` entries not present in `docs/deferred-items.md`; LOG-AND-SCHEDULE any orphan so it gets a home.
-- **Pass 2:** verify every logged deferred item has a non-empty `Scheduled As` pointing at open work. Report the count re-homed.
-
-### 4a. CLAUDE.md budget check (zero-token, non-blocking)
-`wc -l CLAUDE.md` > 300 → report as a finding in the boundary report: root CLAUDE.md is over the 300-line budget; demote (T2→T1) or move to a nested CLAUDE.md rather than append (DD-54; `/retrospective`'s CLAUDE.md tier-audit step).
-
-### 4b. Tracking reconcile (safety net)
-Reconcile the whole epic's issues against story frontmatter:
-```bash
-bash scripts/gh-track.sh sync "<story-glob>"            # dry-run diff
-bash scripts/gh-track.sh sync "<story-glob>" --apply    # if the diff is non-empty
-```
-A clean diff (`0 to-change`) is the proof every issue landed in the right state. Report the count fixed in the boundary report. If the project predates the script, call the github-tracking SYNC op instead.
-
-### 4c. Architecture promotion (canonical-doc sync, cheap)
-Call the Agent tool with `subagent_type: "lw-docs-sync"` (Haiku) and a prompt naming op `PROMOTE` and Epic {N} (fallback: execute the docs-sync **PROMOTE** op inline if subagents are unavailable). It harvests project-canonical learnings from `docs/epics/epic-{N}-context.md` and appends the durable ones to `docs/architecture.md` (idempotent; also `docs/sql/` / `docs/maintainer/` when present) — see DD-58. Zero-token when the context file has nothing canonical; never touches `docs/setup/*` guidance. Report the count promoted in the boundary report.
+1. **Epic Build & Test Gate** — build, unit suite and the epic's flows on Swift; the whole suite elsewhere. Red → **HALT**.
+   - **1b. Epic audit** — the epic's screens only, every appearance, one pass; fix all breakages in one story, re-check only what broke ([epic-audit.md](epic-audit.md)).
+2. **Evals RUN** — the epic's cases on Swift; the cumulative set elsewhere. Any regression → **HALT**.
+3. **Invariant verification sweep** — any invariant left `[ ] UNVERIFIED` → **HALT** (DD-14).
+4. **Deferred sweep** — two-pass; LOG-AND-SCHEDULE any orphan.
+   - **4a. CLAUDE.md budget check** (zero-token, non-blocking).
+   - **4b. Tracking reconcile** (`gh-track.sh sync`, safety net).
+   - **4c. Architecture promotion** — `lw-docs-sync` op `PROMOTE` (DD-58).
 
 ### 5. Rolled-up, deduplicated, **subtracted** Test Plan (the manual pass)
-Read the accumulated `docs/epics/.epic-{N}-test-plans.md` scratch list (collected plan text only — no source). Then:
-
-0. **Every flow opens with a "Starting state" prerequisites block** before step 1 — the required data and settings state the tester must have in place. Steps then follow real usage order, not story order.
-   - **Setup commands are part of the starting state.** When reaching the state needs a terminal command (`scripts/sim.sh launch …`, `xcrun simctl …`, a dev-server or seed script), print the exact command in the block, carrying every flag the app needs to honour it — a launch argument the app only reads in combination with another (e.g. an entitlement override applied only under `--uitest`/`--seed`) must appear with its companions; a bare flag the app silently ignores produces a false finding. When unsure, grep the launch-argument handler (testability foundation) rather than guessing.
-1. **Deduplicate & merge** the `MANUAL` items across stories into end-to-end flows (e.g. five stories each touching the cart → one "complete a purchase" flow plus the per-story edge cases that aren't covered by the flow).
-2. **Enumerate edge cases** the individual story plans listed, deduped against the flows.
-3. **Subtract what is already automated (mandatory, zero-token grep + one judgment pass; DD-31).** For each candidate human step:
-   - Collect the union of the stashed `AUTOMATED` names, then grep the project's **UI-test flows**, **unit test target**, and **`docs/evals/epic-*.md`** (cumulative, every epic) for the step's surface or assertion — identifiers, flow/suite/case names, the string asserted on.
-   - **Covered** → remove it from the checkbox list. It is listed by name in the flow's `Automated — do not re-test:` line instead.
-   - **Not covered** → it stays, unless a test could clearly pin it — then say so in `## Notes` as an automation gap (`/e2e-tests` candidate), and keep it as a human step for this pass only.
-   - Record `{s}` = the number of candidate steps subtracted and `{g}` = the number of automation gaps flagged; both go in the boundary report.
-
-   > **Rule: a test plan step that restates an existing automated assertion is a defect of this step.** Section A may contain only (a) assertions with no flow/eval coverage and (b) visual/layout-judgment passes — design-eye, Dynamic Type, dark mode, copy tone. Everything else is either already pinned (subtract it) or should be (flag it).
-4. **Classify every remaining test** by where it can run:
-   - **Simulator / local-runnable** — anything exercisable in the iOS/iPadOS/macOS simulator (or, for web, a local dev server / headless browser). UI flows, navigation, state, layout, Dynamic Type, light/dark, most logic.
-   - **Physical-device-required** — needs real hardware or a paid/org capability: camera & photo capture, real push notifications (APNs on device), Face ID / Touch ID, background location, Bluetooth / NFC / HealthKit sensors, real network conditions, thermal/perf, StoreKit on-device purchase, anything gated behind an **org-based developer account / provisioning** the user doesn't yet have. The stashed `MANUAL` tags (`device-only`, `sandbox-only`) route here directly.
-
-Write the result to `docs/epics/epic-{N}-test-plan.md`:
-
-````markdown
-# Epic {N} — {title}: Test Plan
-_Rolled up from {X} story plans on {date}: {a} human steps after subtracting {s} already-automated, {b} physical-device._
-_To log a finding: add an **indented** plain bullet (`-` or `*`, no checkbox) directly under the relevant step — e.g. `  - shows wrong total`. Leave the `- [ ]` step lines as checkboxes (check them off as you pass them). Then run `/harvest-findings {N}` to capture and schedule the findings._
-_If a step turns out to be already covered by a passing test, note it as a finding too (`  - already automated: {flow}`) — it is a plan defect the retro counts._
-
-## A. Simulator / local-runnable (do now)
-### Flow: {name}
-**Automated — do not re-test:** {flow/suite/eval names that already prove this flow, e.g. `UpgradeSheetFlow`, `CustomerLimitServiceTests`, `E12-03`}
-**Starting state:** {required data, settings state — everything that must be true before step 1}
-```bash
-scripts/sim.sh launch --uitest --seed heavy --route {route}   # every flag the app needs; bare flags are ignored
-```
-- [ ] {step the automation cannot see} → {expected} [visual-judgment | setup-unreachable]
-### Edge cases
-- [ ] {case} → {expected}
-
-## B. Physical-device pass (DEFERRED — requires org developer account)
-> These cannot run on the current developer account / simulator. Batch them for the
-> physical-device test session once the org-based account and provisioning are in place.
-- [ ] {test} — requires: {camera | APNs push | Face ID | …}
-
-## Notes
-- {anything ambiguous the tester should confirm}
-- Automation gaps (should be pinned, `/e2e-tests` candidates): {list or "none"}
-````
-
-The `Automated — do not re-test:` line is mandatory on every section-A flow (write `none` only when the flow genuinely has no coverage — and then expect the flow to be an automation gap).
-
-Also **append section B's items to a persistent cross-epic backlog** `docs/testing/physical-device-backlog.md` (create if absent), tagged with the epic. Delete the `.epic-{N}-test-plans.md` scratch file after writing.
+Read [test-plan-rollup.md](test-plan-rollup.md) and follow it. It turns the scratch list `docs/epics/.epic-{N}-test-plans.md` into `docs/epics/epic-{N}-test-plan.md` — every section-A flow carries `Automated — do not re-test:` and a full-flag setup command — appends section B (the owner's device-only steps) to `docs/testing/physical-device-backlog.md`, has the agent work section A, and deletes the scratch file.
 
 ### 5b. Squash-merge to main — Apple / manual-test epics (conditional)
-
-**Only when the manual test pass needs a build the user drives** (`apple_project = true`, or any epic whose test plan must be built/run outside the agent — e.g. Xcode/TestFlight, a native desktop app). Skip for web/library epics where the agent runs the tests itself.
-
-If the project's `CLAUDE.md` prescribes merge-at-boundary (look for an "Epic-boundary merge" rule), **do it now**, after gates 1–4c are green and the test plan (step 5) is written: squash-merge the epic branch to `main`, then remove the worktree (rationale: DD-25).
-
-```bash
-gh pr create --fill --base main --head feature/<epic-slug>
-gh pr merge --squash --delete-branch                       # run from the PRIMARY tree, not the worktree
-git -C <primary> worktree remove <worktree-path>; git -C <primary> pull --ff-only origin main
-```
-Note: `gh pr merge` may fail its local checkout step if run from inside the worktree — the remote merge still lands; finish the worktree-remove + `pull` from the primary tree. If the project's `CLAUDE.md` has no merge-at-boundary rule, do NOT merge — leave the branch open and only offer the PR in the boundary report.
+**Only when the manual test pass needs a build the user drives** (`apple_project = true`, or any epic whose test plan must be built/run outside the agent). Skip for web/library epics where the agent runs the tests itself. When it applies, read [squash-merge.md](squash-merge.md) — it merges only if the project's `CLAUDE.md` prescribes merge-at-boundary.
 
 ### 6. Boundary report
-```
-─────────────────────────────────────────────
-EPIC {N} COMPLETE & VERIFIED — {X} stories
-─────────────────────────────────────────────
-Build & Test (whole project): {green | HALTED}
-Evals (cumulative): {p}/{t} command pass
-Invariants: {v}/{t} verified
-Deferred re-homed this epic: {n} (0 orphans)
-Architecture learnings promoted: {n} → docs/architecture.md
-Test plan: docs/epics/epic-{N}-test-plan.md
-  {a} human steps (after subtracting {s} already-automated), {b} physical-device
-  • Simulator/local (section A): {a}  ← run these now; each flow lists what NOT to re-test
-  • Physical-device (section B): {b}  ← deferred to org-account pass
-  • Automation gaps flagged: {g}  ← /e2e-tests candidates
-Commits this epic: {count} (granular: create/dev/review per story)
-─────────────────────────────────────────────
-RECOMMENDED FLOW:
-  1. Work through the simulator/local test plan above, recording findings inline
-     under each scenario in docs/epics/epic-{N}-test-plan.md.
-  2. → Run /harvest-findings {N} to capture those findings, schedule the in-scope
-       ones as story {N}.{last+1}, and reset the plan for re-test.
-  3. → Then run /retrospective for Epic {N} to capture learnings
-       and update conventions BEFORE starting Epic {N+1}. It also condenses
-       Epic {N} in docs/epics.md (epic-archive CONDENSE) — story detail
-       collapses to a summary row; the full spec stays in each story file.
-
-Next:
-  • "test"      — walk me through the simulator test plan now
-  • "harvest"   — run /harvest-findings {N} (do this after testing, before retro)
-  • "retro"     — run the retrospective for Epic {N} (do this after harvesting)
-  • "continue"  — skip retro and start epic-flywheel on Epic {N+1}
-  • "stop"      — end here
-─────────────────────────────────────────────
-```
-Append the epic-level roll-up via `scripts/ledger.sh epic-flywheel --story epic-{N} --models … --build-test … --evals …`. Wait for the user — the boundary is always a human gate.
+Print the boundary report and append the epic-level ledger roll-up (both in [boundary-gate.md](boundary-gate.md) → 6). Wait for the user — the boundary is always a human gate.
 
 **Retrospective reminder is mandatory.** The Epic Boundary Gate always surfaces the retrospective prompt — never close an epic silently.
 
-**`/retrospective` is human-in-the-loop even here.** It asks retrospective's `## Seven Questions` one at a time and waits for answers; autonomously generating the retro from git history is forbidden. If the user picks `"continue"` (skip retro), confirm once: "Starting Epic {N+1} without a retrospective for Epic {N} — the learnings/conventions from this epic won't be captured. Proceed?" Honor their choice, but make the skip explicit. If the user runs `"test"` first, then returns, re-surface the retrospective reminder before advancing to the next epic.
-
-**Last epic of the phase.** If no later epic remains in `docs/epics.md`, add one more line to the recommended flow after step 3: `4. → Optionally /epic-archive cut-release {version} to archive this phase's epics.md and seed a fresh one for the next phase.` An offer only — never cut a release automatically.
+**`/retrospective` is human-in-the-loop even here.**
+- It asks the `## Seven Questions` one at a time and waits; generating the retro from git history is forbidden.
+- If the user picks `"continue"` (skip retro), confirm once: "Starting Epic {N+1} without a retrospective for Epic {N} — its learnings won't be captured. Proceed?" Honor the choice, but make the skip explicit.
+- After `"test"`, re-surface the reminder before advancing.
 
 ---
 
@@ -251,11 +193,15 @@ Append the epic-level roll-up via `scripts/ledger.sh epic-flywheel --story epic-
 
 ## Resuming
 
-`/epic-flywheel` with no arg detects in-flight state from GitHub labels / `Status:` fields (same rules as story-flywheel): `in-progress` → resume at Step 2; `review` → resume at Step 3; otherwise start at the first incomplete story. If all stories are done but no `epic-{N}-test-plan.md` exists, resume directly at the Epic Boundary Gate.
+`/epic-flywheel` with no arg detects in-flight state from GitHub labels / `Status:` fields (same rules as story-flywheel):
+- `in-progress` → resume at Step 2;
+- `review` → resume at Step 3;
+- otherwise start at the first incomplete story.
+- If all stories are done but no `epic-{N}-test-plan.md` exists, resume directly at the Epic Boundary Gate.
 
 ---
 
 ## Notes
 
-- **Token posture:** every per-epic gate is zero-token (build/test/evals are shell commands; the invariant and deferred sweeps read short recorded blocks). The only model-heavy step is the once-per-epic test-plan dedup + subtract, bounded over plan text plus grep hits.
-- **Why subtract before writing the plan:** DD-31. **Why defer manual testing to the boundary:** DD-30. **Why commit-per-step:** a bisectable, unravel-able history instead of one giant squash.
+- **Token posture:** every per-epic gate is zero-token (shell commands and short recorded blocks); the only model-heavy step is the once-per-epic test-plan dedup + subtract.
+- **Why subtract before writing the plan:** DD-31. **Why defer manual testing to the boundary:** DD-30. **Why commit-per-step:** a bisectable history, not one giant squash.
