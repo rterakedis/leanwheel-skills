@@ -17,6 +17,11 @@ Read only when changing the script or debugging a `CATALOG: unavailable` result.
 3. **One copy per `.stringsdata`.** A universal simulator build writes each file once per
    architecture; feeding both gave the same output. Dedupe by name, preferring `arm64` — one
    (empty) file existed for `x86_64` only. Including `GeneratedStringSymbols_*` changed nothing.
+   **Only the owning target's files.** Xcode gives a catalog the strings of the target that
+   compiles it, so a widget extension's key does not belong in the app's catalog. The build log's
+   `CompileXCStrings … (in target 'X' …)` line names the owner. When none matches, or the owner
+   extracted nothing (a Swift package compiles its catalog in a resource-bundle target), the
+   script merges every target's strings and says so: syncing against none deletes every key.
 4. **Never pass `InfoPlist.xcstrings` to `xcstringstool sync`.** No `.stringsdata` carries the
    Info.plist keys, so sync deleted every key in it. That catalog follows the built Info.plist
    and is updated only by an Xcode IDE build — the one case that falls back to Xcode.

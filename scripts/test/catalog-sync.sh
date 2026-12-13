@@ -47,7 +47,16 @@ dd=""; while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && dd="$2"; shift; don
 for arch in arm64 x86_64; do
   o="$dd/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/App.build/Objects-normal/$arch"
   mkdir -p "$o"; echo '{}' > "$o/ContentView.stringsdata"
+  x="$dd/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/WidgetExtension.build/Objects-normal/$arch"
+  mkdir -p "$x"; echo '{}' > "$x/WidgetView.stringsdata"
 done
+# The real log's line for a catalog: spaces in paths are backslash-escaped. FAKE_OWNER names the
+# target that compiles Localizable.xcstrings; "none" prints no line, as when no target has it.
+if [ "${FAKE_OWNER:-App}" != none ]; then
+  printf "CompileXCStrings %q %q (in target '%s' from project 'App')\n" \
+    "$dd/Build/Intermediates.noindex/App.build/Debug-iphonesimulator/${FAKE_OWNER:-App}.build/" \
+    "$REPO/App/Resources/Localizable.xcstrings" "${FAKE_OWNER:-App}"
+fi
 app="$dd/Build/Products/Debug-iphonesimulator/App.app"; mkdir -p "$app"
 python3 -c 'import plistlib,sys; plistlib.dump({"CFBundleName": "App", "NSCameraUsageDescription": sys.argv[2]}, open(sys.argv[1], "wb"))' \
   "$app/Info.plist" "${FAKE_USAGE:-The camera scans receipts.}"
@@ -78,7 +87,7 @@ fresh() {  # a committed checkout with both catalogs
 run() {  # run [env…] -- [args…] — sets OUT and CODE
   local envs=(); while [ "$1" != -- ]; do envs+=("$1"); shift; done; shift
   : > "$W/calls"
-  OUT="$(env ${envs[@]+"${envs[@]}"} CALLS="$W/calls" PATH="$W/bin:$PATH" python3 "$SYNC" "$@" "$W/repo" 2>&1)"; CODE=$?
+  OUT="$(env ${envs[@]+"${envs[@]}"} CALLS="$W/calls" REPO="$W/repo" PATH="$W/bin:$PATH" python3 "$SYNC" "$@" "$W/repo" 2>&1)"; CODE=$?
 }
 LOC="$W/repo/App/Resources/Localizable.xcstrings"
 
@@ -93,6 +102,19 @@ check "in-sync: …one architecture's .stringsdata only"  never "x86_64/ContentV
 check "in-sync: never opens Xcode (no mcpbridge)"       never "mcpbridge"
 check "in-sync: never hands InfoPlist.xcstrings to xcstringstool (it would drop its keys)" \
   never "InfoPlist.xcstrings"
+
+# ---- a catalog gets only the strings of the target that compiles it --------------------------
+check "owner: the app's catalog gets the app's strings"      called "ContentView.stringsdata"
+check "owner: …and never the widget extension's"             never "WidgetView.stringsdata"
+fresh; run FAKE_OWNER=WidgetExtension -- --check
+check "owner: a widget's catalog gets the widget's strings"  called "WidgetView.stringsdata"
+check "owner: …and never the app's"                          never "ContentView.stringsdata"
+# Syncing against no strings would delete every key, so an unmatched catalog gets them all, aloud.
+for owner in none App_App; do
+  fresh; run FAKE_OWNER=$owner -- --check
+  check "owner $owner: unmatched catalog still gets every target's strings" called "WidgetView.stringsdata"
+  check "owner $owner: …and the output says so"              has "no target's strings could be matched"
+done
 
 # ---- --check: drift reported, tree untouched -------------------------------------------------
 fresh; run FAKE_ADD=1 -- --check
