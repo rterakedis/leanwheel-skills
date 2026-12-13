@@ -11,7 +11,7 @@ description: Audit an iOS/iPadOS SwiftUI project's configuration, privacy declar
 
 **Currency note:** Requirement facts are dated by the `currency` row of `preflight-facts.tsv` (printed as `INVENTORY|facts`); that date covers every file of this skill. Items marked ⚠️VOLATILE change frequently (litigation, annual SDK mandates) — re-verify against https://developer.apple.com/news/upcoming-requirements/ at submission time rather than trusting these files. Process guidance (what the Notes field holds, account deletion, purpose strings, screenshots, the review lifecycle) follows Apple's App Review help, https://developer.apple.com/help/app-review/, read Nov 2026 (DD-82).
 
-**Whole-app run first.** Stories and epics test only their own screens (DD-89), so ask whether the whole-app run in `skills/story-flywheel/final-cycle.md` → *Whole-app run* has passed on this build. Not yet → list it as an open item in the Step 8 report; this skill does not run it.
+**Release run first.** Each epic close runs the full plan once, but dark mode, accessibility sizes and other device classes are checked only for that epic's screens (DD-89, DD-90), so ask whether the run in `skills/story-flywheel/final-cycle.md` → *Before a release* has passed on this build. Not yet → list it as an open item in the Step 8 report; this skill does not run it.
 
 ---
 

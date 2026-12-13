@@ -84,14 +84,16 @@ Story files and specs use `[ ]`/`[x]` checkboxes (GitHub renders these interacti
      - One test file: `npx vitest run <file> --reporter=dot`
 
      Apple projects with a slow UI-test plan: name each of these when the project has it, so
-     each story can run only its own screens and the whole app runs once, before a release
-     (skills/story-flywheel/final-cycle.md). An entry you leave out is reported `n/a`, not guessed.
+     each story can run only its own screens and the full plan runs once per epic, at the
+     epic close (skills/epic-flywheel/epic-audit.md). These entries win over the example above. An entry you leave out is reported `n/a`, not guessed.
      - Targeted: `xcodebuild -quiet … test -only-testing:<Target>/<Suite> 2>&1 | tee .leanwheel/logs/targeted.log | tail -n 40`
      - Story run: the whole unit target plus the story's flows, `-only-testing:` each → `.leanwheel/logs/story-run.log`
-     - Screen audit, filtered to named screens (epic's end): `<command>`
-     - Full plan (clean, unfiltered; before a release): `… clean build test 2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40`
+     - Epic close (once per epic: the full plan, the matrix, the audit of the epic's screens, to the end): `<command>`
+     - Re-check (only the flows and screens that failed): `<command>`
+     - Screen audit, filtered to named screens: `<command>`
+     - Full plan (clean, unfiltered; once, in the epic close): `… clean build test 2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40`
      - Log scorer: `scripts/<score-log>.sh .leanwheel/logs/build-test.log`  (prints one green token)
-     - Matrix (before a release): `<command>`
+     - Matrix (in the epic close): `<command>`
      - Release guard: `<Release build + guard command>`
      - Pin reset: `<script that rewrites every pinned count from a fresh log>`  (never edit pins by hand)
 -->

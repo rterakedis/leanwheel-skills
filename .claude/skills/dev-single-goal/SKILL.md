@@ -66,7 +66,7 @@ For each task:
 
 **Verification is by running, not by reading.** Before the goal is called done, the project must compile clean and its tests must pass this session — by actually invoking the toolchain detected at Activation:
 
-- **Apple / Swift:** `xcodebuild -scheme {scheme} -destination '…' build test` or `swift build && swift test`
+- **Apple / Swift:** `xcodebuild -scheme {scheme} -destination '…' build test` or `swift build && swift test`. A project with a UI-test plan: the unit target plus only the flows the goal touches (`-only-testing:`), never the unfiltered plan
 - **Web / Node:** `npm run build && npm test` (or the lint/typecheck script if no tests)
 - **Python / Go / other:** the project's documented or conventional command (`pytest`, `go build ./... && go test ./...`, `make test`, …)
 - **No toolchain:** run the spec's Verification commands if any; otherwise record `Verification: manual-required — {exact command a human should run}` in the spec. Never fake a green result.
@@ -74,7 +74,7 @@ For each task:
 **Red build or failing test = not done.** Read the output, fix, re-run until green — or HALT (below). Then:
 
 1. **Invariant verification (stateful goals):** each spec invariant needs **evidence** — a test exercising it or a cited assertion/guard (`file:line`). Record per invariant in the spec: `- [x] {invariant} — {evidence}` or `- [ ] UNVERIFIED: {why}`. No evidence = not a pass; feed it to the review below. Skip for simple goals.
-2. If `docs/evals/` happens to exist (leanwheel project, user chose this lane anyway): run `bash scripts/evals.sh --quiet` — a failing case is a regression, treat like a red build.
+2. If `docs/evals/` happens to exist (leanwheel project, user chose this lane anyway): run `bash scripts/evals.sh --quiet` — a failing case is a regression, treat like a red build. On an Apple project with a UI-test plan, only the cases the goal touches (`--case {id}`).
 
 ## Phase 5 — Inline Review
 

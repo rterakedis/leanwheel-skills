@@ -541,12 +541,14 @@ Unit suites run in seconds; a serial XCUITest plan runs in tens of minutes and i
 - **Unit suite — always**, every iteration. Nothing is fast enough to justify skipping it.
 - **UI flows — only those of the screens the story built or changed**
   (`-only-testing:<Target>/<Flow>`), on the primary device at the default appearance.
-- **Full plan — once, before a release.** Never per story, per phase or per epic. *(Amended,
-  DD-89: DD-84 had made this bullet once per story before handoff, again in the story's final
-  cycle, and again at the epic boundary. One project's plan then grew past four hours.)*
-- **Dark mode, accessibility sizes, other devices — once per epic,** over that epic's screens
-  only, after its last story. List every breakage, fix them all at once, re-run only the
-  screens that broke.
+- **Full plan — once per epic, in the epic close, after its last story.** Never per story or
+  per phase, and never a second time for the same epic: what it finds red is fixed in one
+  story, and only the flows that failed are re-run. *(Amended, DD-89 and DD-90: DD-84 had
+  made this bullet once per story before handoff and again in the story's final cycle. One
+  project's plan then grew past four hours.)*
+- **Dark mode, accessibility sizes, other devices — once per epic,** in the same epic close,
+  over that epic's screens only. List every breakage, fix them all at once, re-run only the
+  screens that broke. Every screen in every appearance runs before a release.
 - **An audit walk that visits every screen must take a filter.** A contrast or accessibility
   flow over a list of screens costs more with every story. Give it a screen-name filter
   from the start. A story adds its screen to the list and does not run the walk; adding the

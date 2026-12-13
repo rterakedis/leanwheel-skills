@@ -6,7 +6,7 @@ Applied from Step 3. Inputs: the DESIGN.md frontmatter token block and the story
 
 - Hardcoded colors/spacing/type values where a DESIGN.md token exists (near-miss hex counts)
 - Required states from EXPERIENCE.md missing: empty, loading, error, offline
-- Dark mode: load-bearing surfaces missing the second appearance
+- Dark mode: load-bearing surfaces missing the second appearance (judged from the code; never ask for a capture or a run in another appearance, text size or device: the epic close does those, DD-89)
 - Platform checklist: Apple — tap targets, Dynamic Type, safe areas, SF Symbols; web — semantic elements, focus visibility, `alt`, heading hierarchy, off-token `!important`/inline styles
 - New component that near-duplicates one in `docs/ux/components-built.md`
 - Unresolved findings in the story's `### Design Verification` section

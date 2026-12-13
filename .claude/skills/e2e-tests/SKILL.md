@@ -79,7 +79,8 @@ status codes, response structure. Follow existing test-file patterns exactly
 
 ## Step 5 — Run to green
 
-Run the generated tests with the project's real command (`xcodebuild … test`,
+Run only the generated tests (on Apple, `-only-testing:` each new flow; never the
+unfiltered plan) with the project's real command (`xcodebuild … test`,
 `swift test`, `npx playwright test`, `pytest`). Fix failures immediately.
 **Never leave a red generated test in the tree** — fix it or delete it. If a
 failure reveals a real product bug, do not "fix" the test to match the bug:

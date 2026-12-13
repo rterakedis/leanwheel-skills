@@ -7,26 +7,26 @@ Read at the epic boundary, when the last story in the epic has finished its per-
 Order: gates 1 → 4c below, then SKILL.md step 5 (test plan, `test-plan-rollup.md`) and step 5b (conditional squash-merge), then section 6 here.
 
 ## Contents
-- 1. Epic Build & Test Gate · 1b Epic audit
+- 1. Epic Build & Test Gate (Apple: the epic close) · 1b Epic audit
 - 2. Evals RUN
 - 3. Invariant verification sweep
 - 4. Deferred sweep · 4a CLAUDE.md budget · 4b Tracking reconcile · 4c Architecture promotion
 - 6. Boundary report
 
 ## 1. Epic Build & Test Gate
-- **Apple:** a clean build, the whole unit target, and the UI flows of this epic's screens, in one filtered run on a tree that contains main (dev-story → apple-project.md → *Build + test command*). Not the full plan, not the device matrix: those run once, before a release (`skills/story-flywheel/final-cycle.md` → *Whole-app run*). No UI-test target → the whole plan.
-- **Web:** the project's quiet build + test scripts, unfiltered.
+- **Apple:** run [epic-audit.md](epic-audit.md), the **epic close**: the full plan once, the audit of this epic's screens, and the epic's evals, in one run to the end. It is the only full plan of the epic (DD-90). Failing tests and broken screens do not HALT: they are listed, fixed in one story, and only what failed is re-checked.
+- **Web:** the project's quiet build + test scripts, unfiltered; then epic-audit.md from step 2b for the epic's pages.
 - **Else:** the documented project command.
 
 Use the project CLAUDE.md `## Quiet commands` invocations when present; always `tee` the full log to `.leanwheel/logs/` and keep only the tail in context (dev-story → Build & Test Gate).
 
-Red build / any failing test → **HALT**: report the failing target/test output and ask the user how to proceed.
+Red build → **HALT**. Off Apple, any failing test → **HALT**: report the failing target/test output and ask the user how to proceed.
 
 ## 1b. Epic audit
-Run [epic-audit.md](epic-audit.md): the epic's screens, light / dark / accessibility sizes / device classes, once. Breakages are expected here and do not HALT: list them all, fix them in one story, re-check only the screens that broke. Only its own HALT case stops the epic.
+Part of the epic close above (epic-audit.md step 2b). Its fix story returns to epic-audit.md step 5, not to this gate: gates 1 and 1b run once per epic.
 
 ## 2. Evals RUN
-Apple: the epic's cases, per the cadence table in evals → RUN. Other stacks: `bash scripts/evals.sh --quiet`, every epic. Any regression → **HALT**, listing the failing cases.
+Apple: the epic's cases ran in the epic close (epic-audit.md step 2c); do not run them again. Other stacks: `bash scripts/evals.sh --quiet`, every epic. Any regression → **HALT**, listing the failing cases.
 
 ## 3. Invariant verification sweep
 Collect the `### Invariant Verification` blocks recorded by dev-story across this epic's stories (read the short blocks, not full files). Any invariant left `[ ] UNVERIFIED` (no test, no cited enforcing `file:line`) → **HALT** and surface it for the user (DD-14).
@@ -62,7 +62,7 @@ Run after step 5 (and 5b when it applies). `{a}`, `{b}`, `{s}`, `{g}` come from 
 EPIC {N} COMPLETE & VERIFIED — {X} stories
 ─────────────────────────────────────────────
 Build & Test: {green | HALTED}
-{the EPIC AUDIT block}
+{the EPIC CLOSE block}
 Evals: {p}/{t} command pass
 Invariants: {v}/{t} verified
 Deferred re-homed this epic: {n} (0 orphans)
