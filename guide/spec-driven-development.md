@@ -108,7 +108,7 @@ adversarially *against the story's contract*, not against taste. Each phase runs
 its own throwaway subagent, so only short reports accumulate — the artifacts on disk,
 not a long chat, carry the state.
 
-**3 · Epic boundary.** When the last story lands, the whole project is re-verified at
+**3 · Epic boundary.** (On Swift projects with a slow UI-test plan this is the *epic close*: the full plan runs once per epic, here, and never per story; see DD-90.) When the last story lands, the whole project is re-verified at
 once: full build, the entire accumulated eval set, and sweeps for anything left
 unverified or unscheduled. What's left over becomes a *human* test plan containing only
 the things machines can't check — every step already covered by an automated test is

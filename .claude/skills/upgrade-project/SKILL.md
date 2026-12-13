@@ -221,6 +221,8 @@ In dependency order, applying only ADD and REFRESH items:
 
 ## Step 5 — Report
 
+**Stale test-cadence lines (report only, never rewritten).** Project prose is not edited, so name what still contradicts DD-89/DD-90 and let the user fix it: `grep -n -iE 'once per story|full plan.*(per story|before handoff|final cycle)|every story' CLAUDE.md docs/setup/swift/simulator.md docs/maintainer/*.md 2>/dev/null`, and any `docs/evals/*.md` case whose `run:` is an unfiltered `xcodebuild … test` (it makes each evals RUN a full plan; give it `-only-testing:`). A project rule that asks for a full plan or an audit per story wins over the skills until it is edited.
+
 Print:
 - **Added:** new assets installed (hooks, evals/metrics dirs, etc.)
 - **Refreshed:** stubs updated from source (with the from→to if a version is known)

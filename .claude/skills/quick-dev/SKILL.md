@@ -44,7 +44,7 @@ For each task:
 
 Stop only if: Ask-First boundary triggered, dependency missing, or requires out-of-scope changes risking breakage.
 
-**Verify by running** (after all tasks): run the project's build + tests per dev-story → Build & Test Gate; if `docs/evals/` exists, also `bash scripts/evals.sh --quiet` (a failing case is a regression). Red = not done: read the output, fix, re-run until green. After 3 consecutive red runs, stop and report the failing output — don't keep retrying. No toolchain: say so and give the command a human should run; never claim green unrun.
+**Verify by running** (after all tasks): run the project's build + tests per dev-story → Build & Test Gate; if `docs/evals/` exists, also `bash scripts/evals.sh --quiet` (a failing case is a regression). **Apple project with a UI-test plan:** the unit suite plus only the flows the change touches (dev-story → apple-project.md → *Gate scope*), and only the eval cases it touches (`--case {id}`); never the unfiltered plan or the unscoped evals, which run at the next epic close or release run (DD-90). Red = not done: read the output, fix, re-run until green. After 3 consecutive red runs, stop and report the failing output — don't keep retrying. No toolchain: say so and give the command a human should run; never claim green unrun.
 
 Security pass (conditional): If intent/files touch auth/data-access/api/secrets/llm/payments/file-upload, run matching categories from `skills/security-review/SKILL.md`. Call **LOG-AND-SCHEDULE** for critical/high findings.
 

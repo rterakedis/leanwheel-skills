@@ -7,19 +7,19 @@ description: Drive an entire epic to completion semi-autonomously — runs the p
 
 **Goal:** Take a whole epic from "stories not started" to "all stories implemented, reviewed, and verified together" with minimal steering. The per-story automated gates (Build & Test, evals RUN, invariant verification) still stop the loop on a real compounding bug; the **manual / integration test pass is deferred to the epic boundary** (DD-30).
 
-**A story verifies only the screens it built; the epic's screens are audited once, at the end (DD-89).** Each story runs its own screens at the default appearance. After the last story, one audit covers every screen of the epic in light, dark and accessibility sizes: list every breakage, fix them all in one story, re-check only the screens that broke, move on. The whole app runs only before a release. The accepted cost: a regression on an untouched screen surfaces then. Do not restore full plans, device matrices or whole-app audits per story or per epic.
+**A story verifies only the screens it built; the epic closes with one run (DD-89, DD-90).** Each story runs its own screens at the default appearance. After the last story, the epic close runs the full plan once and audits every screen of the epic in light, dark and accessibility sizes: list every breakage, fix them all in one story, re-check only what failed, then write the test plan. The full plan is never run per story and never twice for one epic. Every screen in every appearance runs only before a release. Do not restore full plans, matrices or audits to a story, or re-run the full plan after a fix, "to be safe".
 
 **Relationship to `/story-flywheel`:** the autonomous, epic-scoped layer above it — same three subagents and model routing (story-flywheel → **Subagent Delegation & Model Routing**; not duplicated here). Adds:
 1. commit-per-step so a bad story can be unraveled;
 2. within-epic auto-advance on clean stories;
-3. an **Epic Boundary Gate** (build+test+evals+invariants, and one audit of the epic's screens; **HALTs for help** on failure);
+3. an **Epic Boundary Gate** (the epic close: the full plan once, one audit of the epic's screens, evals; then invariants and sweeps);
 4. continuous deferred-item re-homing;
 5. a deduplicated **rolled-up test plan** that subtracts what automation already proves, then splits the rest into simulator-runnable vs physical-device-required.
 
 **Phase files** — read each only when its phase is reached, and re-read it then rather than relying on memory (a long epic compacts this context):
 - Review green on a Swift project (Step 3b) → [`../story-flywheel/final-cycle.md`](../story-flywheel/final-cycle.md)
 - Epic boundary, gates 1–4c and the step 6 report → [boundary-gate.md](boundary-gate.md)
-- Epic boundary, gate 1b audit → [epic-audit.md](epic-audit.md)
+- Epic boundary, gate 1 on Swift, the epic close → [epic-audit.md](epic-audit.md)
 - Epic boundary, step 5 test plan → [test-plan-rollup.md](test-plan-rollup.md)
 - Epic boundary, step 5b, only when its condition holds → [squash-merge.md](squash-merge.md)
 
@@ -148,7 +148,7 @@ Per story-flywheel → Phase 3b: read [`final-cycle.md`](../story-flywheel/final
 ### Step 4 — Advance or checkpoint
 - **auto mode (default):** if the story is fully green, append the per-story roll-up via `scripts/ledger.sh story-flywheel …` (per story-flywheel → Observability — written every story, silent advance included) and advance silently to the next story. If anything is non-green, stop.
 - **every-story mode:** present the standard story-flywheel Phase-4 checkpoint and wait.
-- When the last story in the epic finishes → **Epic Boundary Gate**.
+- When the last story in the epic finishes → **Epic Boundary Gate**, once. The epic close's own fix story (`epic-audit.md` step 4) is not a last story: after it, return to `epic-audit.md` step 5, never to the gate.
 
 ---
 
@@ -158,9 +158,8 @@ All stories implemented, reviewed, and individually green. Now verify the epic *
 
 Read [boundary-gate.md](boundary-gate.md) now for the procedure of gates 1–4c and step 6 — re-read it at the boundary even if it was read earlier. Run in order:
 
-1. **Epic Build & Test Gate** — build, unit suite and the epic's flows on Swift; the whole suite elsewhere. Red → **HALT**.
-   - **1b. Epic audit** — the epic's screens only, every appearance, one pass; fix all breakages in one story, re-check only what broke ([epic-audit.md](epic-audit.md)).
-2. **Evals RUN** — the epic's cases on Swift; the cumulative set elsewhere. Any regression → **HALT**.
+1. **Epic Build & Test Gate** — on Swift the **epic close** ([epic-audit.md](epic-audit.md)): the full plan once, the epic's screens in every appearance, the epic's evals, one run to the end; every breakage fixed in one story; only what failed re-checked. The whole suite elsewhere; red there → **HALT**.
+2. **Evals RUN** — on Swift, part of the epic close; the cumulative set elsewhere. Any regression → **HALT**.
 3. **Invariant verification sweep** — any invariant left `[ ] UNVERIFIED` → **HALT** (DD-14).
 4. **Deferred sweep** — two-pass; LOG-AND-SCHEDULE any orphan.
    - **4a. CLAUDE.md budget check** (zero-token, non-blocking).

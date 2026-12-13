@@ -145,11 +145,12 @@ story's cases one shared filtered `run:` (BUILD, step 2). The cadence is:
 | When | Scope | Command |
 |---|---|---|
 | dev-story, code-review | only the cases that phase added, enabled or touched | `--case {id}` |
-| the story's final cycle (`skills/story-flywheel/final-cycle.md`) | this story's cases | `--case {epic}.{story}` |
-| the epic boundary | the epic's cases, once; one whose `run:` is the unfiltered suite is named and left for the release | `--epic {n}`, or `--case` per filtered case |
+| the story's final cycle (`skills/story-flywheel/final-cycle.md`) | this story's cases | `--epic {epic} --case {epic}.{story}-` |
+| the epic close (`skills/epic-flywheel/epic-audit.md`) | the epic's cases, once, beside the epic's one full plan | `--epic {n}` |
 | before a release | the full cumulative set | no scope flag |
 
-A regression in an earlier story's case therefore shows at the epic boundary, and in an earlier
+`--case` is a plain prefix and takes one value: end it with `-` (`3.2-`), or `3.2` also runs
+`3.20`. A regression in an earlier story's case therefore shows at the epic close, and in an earlier
 epic's case before the release — accepted, because the alternative is hours per story on
 unchanged code. Every other stack keeps `--epic {n}` in dev-story and code-review:
 its RUN costs seconds.

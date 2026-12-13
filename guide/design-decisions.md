@@ -11,7 +11,7 @@ Not to be confused with a user project's `docs/project/decisions.md` (owned by t
 ## Contents
 
 - Principles: DD-01 verifiable artifacts over guardrails · DD-02 contract vs conduct · DD-03 fail loudly
-- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam · DD-84 one full verification cycle per story on Swift · DD-89 a story verifies its own screens, the epic's screens are audited once
+- Verification: DD-10 verify by running · DD-11 gate integrity · DD-12 Fix-Now · DD-13 evals command-default · DD-14 invariant evidence · DD-71 evals RUN is a script and the CI seam · DD-84 one full verification cycle per story on Swift · DD-89 a story verifies its own screens, the epic's screens are audited once · DD-90 the epic closes with one run, fixes re-check only what failed
 - Orchestration: DD-20 subagent routing · DD-73 effort pinned per runner · DD-75 the author never reviews its own diff · DD-21 non-return rule · DD-22 orchestrator-owned tracking · DD-23 epic-context cache gate · DD-24 docs-sync audiences · DD-25 boundary merge
 - Testing & test plans: DD-30 manual pass at the epic boundary · DD-31 TESTING PLAN split + subtract · DD-32 plan-defect kind · DD-33 done stories immutable · DD-34 testability foundation · DD-35 flow tiering · DD-36 e2e backfill
 - Simulator automation: DD-40 sim.sh + route navigation · DD-41 silent-failure guards · DD-42 orientation · DD-43 store preset · DD-44 sim.json committed · DD-45 release parity for store captures · DD-46 vendored-script drift is reported, never silent · DD-47 runtime pin + ambiguity guard
@@ -1555,6 +1555,8 @@ Apple path that reuses the catalog's key list has no eval, since it needs Xcode.
 
 ### DD-89 — A story verifies only the screens it built; the epic's screens are audited once, at the end; the whole app runs before a release
 
+> **Amended by DD-90:** the full plan runs once per epic, in the epic close, not only before a release; the fix story returns to the close and nothing re-runs the full plan. Item 1 (the story's scope) stands.
+
 **Context.** The owner of a SwiftUI project reported that a single story was taking days, where
 an earlier app on the same skills had not. DD-84 had cut four to six full cycles per story to
 two full plans (developer handoff, final cycle) plus a device matrix and the epic's evals. That
@@ -1590,3 +1592,47 @@ and dark-mode or large-text breakage surfaces at the end of the epic. Both are f
 **Not done.** No eval drives a Swift flywheel end to end, so the new scope is untested there.
 Projects scaffolded earlier keep their own `simulator.md` and `CLAUDE.md` until
 `/upgrade-project`; a project rule that still asks for a full plan per story wins until edited.
+
+---
+
+### DD-90 — The epic closes with one run; every breakage is fixed in one story; only what failed is re-checked; then the test plan
+
+**Context.** An independent review of DD-89 and of the first project's matching rule, the same
+day, found three gaps. (1) DD-89 moved the full plan to "before a release", which on that
+project is several epics away: nothing ran the older screens or the shared components in
+between. (2) The epic audit named a fix story but no way to create it, and under epic-flywheel
+that story re-entered the boundary and re-ran Gate 1 and the whole audit. (3) Stale text still
+asked for whole-app runs: `quick-dev` and `dev-single-goal` ran unscoped evals and an unfiltered
+test, `dev-story` printed `--epic {n}` for a Swift story's evals, and `--case 3.2` also matched
+`3.20`. Measured on that project: a story-mode cycle spent 107 of 133 minutes in two audit walks
+and 12 in the epic's evals; the story's own flows took 8.
+
+**Decision (the owner's).** Get through the epic as fast as possible; run one full test at the
+end; find the problems; fix only the problem screens; verify only those; then hand over the
+test plan.
+
+1. **Per story (DD-89 item 1, unchanged):** the unit suite, the story's own flows and the
+   story's own eval cases, primary device, default appearance.
+2. **The epic close, once, after the last story** (`epic-flywheel/epic-audit.md`): the full plan
+   once at the default appearance, the audit of that epic's screens in dark, accessibility
+   sizes and each device class, and the epic's evals. One run to the end; failing tests and
+   broken screens are listed, not halted on.
+3. **One fix story, created from that list,** which returns to the close's step 5 and never
+   re-enters the boundary.
+4. **Re-check only what failed.** The full plan is not run a second time for the epic, whatever
+   the fix touched.
+5. **The test plan is written after the close reports**, never before.
+6. **Before a release:** the audits over every screen, the full matrix, the cumulative evals.
+
+**Mechanics.** Boundary Gate 1 on Apple *is* the epic close; Gate 1b and Gate 2 are folded into
+it. `EPIC AUDIT` is now the `EPIC CLOSE` report. A story's evals command is
+`--epic {n} --case {n}.{story}-`. `claude-template.md` gains *Epic close* and *Re-check*
+entries, which `epic-audit.md` step 0 runs when the project names them. `/upgrade-project`
+reports stale cadence lines and unfiltered eval `run:` lines, since it never rewrites project
+prose.
+
+**Cost accepted.** One full plan per epic (hours, unattended). An older screen that breaks only
+in dark mode, at an accessibility size or on another device class surfaces before the release.
+
+**Not done.** Still no eval drives a Swift flywheel end to end. `scripts/evals.sh --case` stays a
+plain single prefix. `sim.sh shots` has no macOS device class.

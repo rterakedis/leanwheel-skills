@@ -8,7 +8,7 @@ Read when a story's review has come back green and `swift_project = true` (story
 - Procedure (steps 1–6)
 - On red
 - Report (`FINAL CYCLE`)
-- Whole-app run (before a release)
+- Before a release
 - Pinned counts
 
 ## What it is, and what it is not
@@ -20,11 +20,11 @@ It runs the unit suite and the UI flows of the screens this story built or chang
 | When | What |
 |---|---|
 | each story | its own screens, default appearance (this file) |
-| the epic's last story | the epic's screens, every appearance, once (`skills/epic-flywheel/epic-audit.md`) |
-| before a release | the whole app (*Whole-app run* below) |
+| after the epic's last story | the epic close: the full plan once, and the epic's screens in every appearance (`skills/epic-flywheel/epic-audit.md`) |
+| before a release | every screen, every appearance (*Before a release* below) |
 
 - **Why:** one project's full plan grew from 20 minutes to over four hours as screens were added. A per-story cycle that visits every screen gets slower with every story, and nearly all of it re-proves unchanged code.
-- **Cost accepted, on purpose:** a regression on a screen the story did not touch surfaces later. Do not add a full plan, a matrix or an audit here "to be safe".
+- **Cost accepted, on purpose:** a regression on a screen the story did not touch surfaces at the epic close. Do not add a full plan, a matrix or an audit here "to be safe".
 
 When a case is not covered below, decide it from those facts.
 
@@ -42,9 +42,9 @@ Commands come from the project CLAUDE.md `## Quiet commands` (named entries: tar
    - Conflict in a **pinned count** or generated file → never resolve it by hand; take either side and regenerate (see *Pinned counts*). Conflict in a String Catalog → take either side; step 5 regenerates it. Conflict in `docs/deferred-items.md` → keep both sides' rows (numbered after the merge, deferred → NUMBER). Any other conflict is real work: spawn `lw-story-developer` with the conflict list.
 2. **Story run.** Build clean, then one filtered test run: the whole unit target plus this story's UI flows (`-only-testing:{UnitTarget} -only-testing:{UITarget}/{Flow}` …), on the primary device. Green = the unit target and every named flow report an executed count above zero, and no failure line.
    - The flows are the ones in the developer's `story-run(…)` and the reviewer's `targeted(…)` lists in `RAN`, combined.
-   - **A walk over many screens is never a story flow**, even when the story added its screen to the walk's list: registering the screen is the story's work, running the walk is the epic audit's.
+   - **A walk over many screens is never a story flow**, even when the story added its screen to the walk's list: registering the screen is the story's work, running the walk is the epic close's.
    - The story changed shared test infrastructure or a bootstrap path every flow uses → add the project's 2–4 smoke flows, not the full plan.
-3. **Evals** — only this story's cases: `bash scripts/evals.sh --case {epic}.{story} --quiet`, if `docs/evals/` exists. Skip any case whose `run:` is the unfiltered suite and name it in the report: it needs a filtered `run:` (evals → BUILD).
+3. **Evals** — only this story's cases: `bash scripts/evals.sh --epic {epic} --case {epic}.{story}- --quiet`, if `docs/evals/` exists (the trailing `-` keeps `3.2` from matching `3.20`). A case of this story whose `run:` is still the unfiltered suite is given a filtered `run:` first (evals → BUILD), never run as it is.
 4. **Release guard** when `FINAL CYCLE NEEDS: release-guard=yes` — the story touches a launch argument or DEBUG-only code. Run the project's release-guard command; none → a plain Release-configuration build. Skipped otherwise.
 5. **String Catalog** — **CHECK** from `skills/sync-string-catalog/SKILL.md`, always (the catalog is an expected merge casualty). `drift` → SYNC and re-check. `unavailable` → blocked.
 6. **Record** the merged tree (`git rev-parse HEAD`) and each log path in the `FINAL CYCLE` report below.
@@ -74,9 +74,9 @@ FINAL CYCLE: green | red(<step>: <one line>) | blocked(<why>) | n/a (not a Swift
 
 Anything other than `green` (or `n/a` off Swift) stops the story from advancing.
 
-## Whole-app run (before a release)
+## Before a release
 
-Once per release, not per story or per epic: the clean, unfiltered full plan scored with the project's log scorer (`docs/setup/swift/simulator.md` → *A green-looking log is not a green run*), every cell of the device matrix, the cumulative evals, the release guard, and the pin reset. `/appstore-preflight` asks for it. On red: list every failure, fix them together, re-run only what failed; a fix to shared code adds the flows that use it.
+The full plan runs once per epic, in the epic close (`skills/epic-flywheel/epic-audit.md`), with the pin reset. Before a release, once: the epic close's run again with its audits over **every** screen (dark, accessibility sizes, each device class), every cell of the device matrix, the cumulative evals and the release guard. `/appstore-preflight` asks for it. On red: list every failure, fix them together, re-run only what failed; a fix to shared code adds the flows that use it. The full plan is not re-run after a fix.
 
 ## Pinned counts
 

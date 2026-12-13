@@ -2,9 +2,9 @@
 
 Read when story-flywheel Phase 5 finds no story left in the current epic. Re-read it here rather than relying on memory — a long epic compacts context. The iron rule still holds: no new story starts without the user's explicit go-ahead.
 
-## Epic audit (before the prompt)
+## Epic close (before the prompt)
 
-The epic changed a UI → run [`../epic-flywheel/epic-audit.md`](../epic-flywheel/epic-audit.md): its screens only, every appearance, one pass; fix all breakages in one story; re-check only the screens that broke. Already reported green for this epic → skip.
+Run [`../epic-flywheel/epic-audit.md`](../epic-flywheel/epic-audit.md) once: the full plan once (Swift), the epic's screens in every appearance, the epic's evals; list every breakage; fix them all in one story; re-check only what failed. Its fix story comes back to that file's step 5, not here. Already reported for this epic → skip.
 
 ## Boundary prompt
 
@@ -15,7 +15,7 @@ All stories in the current epic are done. Before starting a new epic, present:
 EPIC {N} COMPLETE — {X} stories done
 ─────────────────────────────────────────────
 All stories in Epic {N} are implemented and reviewed.
-{the EPIC AUDIT block}
+{the EPIC CLOSE block}
 
 What would you like to do next?
   • "retro"     — run a retrospective for Epic {N} before continuing

@@ -49,7 +49,7 @@ Projects with `docs/setup/swift/testability.md` (canonical, DD-34):
 Mandatory on Apple projects. Project `## Quiet commands` entries win over these.
 
 ```bash
-# whole plan — only for a project with no UI-test target, or the run before a release
+# whole plan — only for a project with no UI-test target, or the epic close (never a story)
 mkdir -p .leanwheel/logs && [ -f .leanwheel/logs/.gitignore ] || echo '*' > .leanwheel/logs/.gitignore   # self-ignoring, like .leanwheel/sim/
 xcodebuild -quiet -scheme {scheme} -destination 'platform=iOS Simulator,name={device}' build test \
   2>&1 | tee .leanwheel/logs/build-test.log | tail -n 40
